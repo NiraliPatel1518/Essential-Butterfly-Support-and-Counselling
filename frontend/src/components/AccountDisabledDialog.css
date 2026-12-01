@@ -1,0 +1,44 @@
+/* UC-18: "Please contact the administrator" popup */
+.account-disabled-dialog {
+  max-width: 30rem;
+  width: calc(100% - 2rem);
+  border: none;
+  border-radius: 12px;
+  padding: 1.5rem;
+  color: #352047;
+  box-shadow: 0 12px 40px rgba(53, 32, 71, 0.25);
+}
+
+.account-disabled-dialog::backdrop {
+  background: rgba(30, 20, 40, 0.55);
+}
+
+.account-disabled-dialog h2 {
+  margin-top: 0;
+  color: #51247b;
+  font-size: 1.3rem;
+}
+
+.account-disabled-notice {
+  background: #f6f0fb;
+  border-left: 4px solid #51247b;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+}
+
+.account-disabled-ok {
+  margin-top: 0.5rem;
+  min-width: 6rem;
+  min-height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: #51247b;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-disabled-ok:focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: 2px;
+}

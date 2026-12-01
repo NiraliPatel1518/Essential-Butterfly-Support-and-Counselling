@@ -1,4 +1,9 @@
 import { apiUrl } from "./api";
+import {
+  announceAccountDisabled,
+  isAccountDisabledBody,
+  readDisabledNotice,
+} from "./accountStatus";
 
 /*
  * Everything the website-content screens say to the backend (UC-09).
@@ -100,18 +105,20 @@ export class ApiError extends Error {
   }
 }
 
-async function readServerMessage(response: Response): Promise<string> {
+async function readServerMessage(
+  response: Response
+): Promise<{ message: string; parsed: unknown }> {
   const body = await response.text();
 
   if (!body) {
-    return "";
+    return { message: "", parsed: null };
   }
 
   try {
     const parsed = JSON.parse(body) as { message?: string; error?: string };
-    return parsed.message || parsed.error || "";
+    return { message: parsed.message || parsed.error || "", parsed };
   } catch {
-    return "";
+    return { message: "", parsed: null };
   }
 }
 
@@ -124,7 +131,12 @@ export async function toApiError(response: Response): Promise<ApiError> {
     return new ApiError(FRIENDLY_SERVER_ERROR, response.status);
   }
 
-  const message = await readServerMessage(response);
+  const { message, parsed } = await readServerMessage(response);
+
+  // UC-18: the client's account was disabled while they were signed in.
+  if (isAccountDisabledBody(response.status, parsed)) {
+    announceAccountDisabled(readDisabledNotice(parsed));
+  }
 
   return new ApiError(message || FRIENDLY_SERVER_ERROR, response.status);
 }

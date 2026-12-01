@@ -3,6 +3,11 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiUrl } from "../api/api";
 import AdminLoginOtpModal from "../components/AdminLoginOtpModal";
+import AccountDisabledDialog from "../components/AccountDisabledDialog";
+import {
+  isAccountDisabledBody,
+  readDisabledNotice,
+} from "../api/accountStatus";
 import "./Login.css";
 
 function Login() {
@@ -20,6 +25,11 @@ function Login() {
   const [error, setError] = useState("");
 
   const [loading, setLoading] = useState(false);
+
+  // UC-18: a disabled account; null = no popup.
+  const [disabledNotice, setDisabledNotice] = useState<{
+    notice: string | null;
+  } | null>(null);
 
   const [adminChallenge, setAdminChallenge] = useState<{
     challengeToken: string;
@@ -100,6 +110,16 @@ function Login() {
             JSON.parse(responseText) as {
               message?: string;
             };
+
+          // UC-18: disabled account - popup, then the Contact page.
+          if (isAccountDisabledBody(response.status, errorData)) {
+
+            setDisabledNotice({
+              notice: readDisabledNotice(errorData),
+            });
+
+            return;
+          }
 
           errorMessage =
             errorData.message || responseText;
@@ -638,6 +658,18 @@ function Login() {
           maskedEmail={adminChallenge.maskedEmail}
           onVerified={finishAdminLogin}
           onCancel={() => setAdminChallenge(null)}
+        />
+
+      )}
+
+      {disabledNotice && (
+
+        <AccountDisabledDialog
+          notice={disabledNotice.notice}
+          onOk={() => {
+            setDisabledNotice(null);
+            navigate("/contact");
+          }}
         />
 
       )}

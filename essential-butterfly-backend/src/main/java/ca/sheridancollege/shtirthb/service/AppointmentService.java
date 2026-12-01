@@ -98,6 +98,11 @@ public class AppointmentService {
         // the same slot waits here, then finds the slot taken.
         schedule.lockForBooking();
 
+        // UC-18: the account may have been disabled while this request waited.
+        if (clients.isDisabled(client.getId())) {
+            throw new AppExceptions.AccountDisabledException();
+        }
+
         AppointmentScheduleService.OpenSlot slot =
                 schedule.requireOpenSlot(startsAt);
 

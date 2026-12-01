@@ -69,6 +69,34 @@ public interface AppointmentRepository
             @Param("all") boolean all,
             @Param("pattern") String pattern);
 
+    // UC-18: a client's requested or confirmed appointments that have not started.
+    @Query("""
+            select a
+              from Appointment a
+             where a.client.id = :clientId
+               and a.status in ('REQUESTED', 'CONFIRMED')
+               and a.startsAt > :now
+             order by a.startsAt
+            """)
+    List<Appointment> findUpcomingForClient(
+            @Param("clientId") Long clientId,
+            @Param("now") LocalDateTime now);
+
+    // UC-18: the appointments that were cancelled with this reason since a time.
+    @Query("""
+            select a
+              from Appointment a
+             where a.client.id = :clientId
+               and a.status = 'CANCELLED'
+               and a.statusReason = :reason
+               and a.updatedAt >= :since
+             order by a.startsAt
+            """)
+    List<Appointment> findCancelledForClientSince(
+            @Param("clientId") Long clientId,
+            @Param("reason") String reason,
+            @Param("since") LocalDateTime since);
+
     // Accepted appointments whose time has passed become Completed.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

@@ -38,6 +38,8 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminAppointments from "./pages/AdminAppointments";
 import MemoryWall from "./pages/MemoryWall";
 import AdminMemoryWall from "./pages/AdminMemoryWall";
+import AdminCustomers from "./pages/AdminCustomers";
+import ClientAccountWatch from "./components/ClientAccountWatch";
 import ClientDashboard from "./pages/ClientDashboard";
 import MyBookings from "./pages/MyBookings";
 
@@ -72,6 +74,7 @@ const pageTitles: Record<string, string> = {
   "/admin-dashboard": "Admin Dashboard",
   "/admin-appointments": "Manage Appointments",
   "/admin-memory-wall": "Manage Memory Wall",
+  "/admin-customers": "Manage Customers",
   "/client-dashboard": "Client Dashboard",
   "/my-bookings": "My Bookings",
   "/privacy": "Privacy",
@@ -187,6 +190,8 @@ function AppLayout() {
       </a>
 
       <RouteFocus />
+
+      <ClientAccountWatch />
 
       {!isClientArea && <Navbar />}
 
@@ -329,6 +334,16 @@ function AppLayout() {
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <AdminMemoryWall />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected customer account management (admin portal only, UC-18) */}
+          <Route
+            path="/admin-customers"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <AdminCustomers />
               </ProtectedRoute>
             }
           />

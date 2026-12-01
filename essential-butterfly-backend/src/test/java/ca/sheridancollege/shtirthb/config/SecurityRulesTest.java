@@ -12,10 +12,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import ca.sheridancollege.shtirthb.repository.ClientUserRepository;
 
 /**
  * Security rules test.
@@ -51,6 +54,10 @@ class SecurityRulesTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    // UC-18: SecurityConfig's ActiveClientFilter needs this repository.
+    @MockitoBean
+    private ClientUserRepository clientUserRepository;
 
     // ---------- public URLs: no token needed ----------
 

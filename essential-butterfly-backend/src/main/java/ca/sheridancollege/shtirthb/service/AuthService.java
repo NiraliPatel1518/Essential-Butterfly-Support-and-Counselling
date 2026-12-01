@@ -23,19 +23,22 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AdminAuthService adminAuthService;
     private final EmailVerificationService emailVerificationService;
+    private final CustomerAccountService customerAccounts;
 
     public AuthService(
             ClientUserRepository clientUserRepository,
             AdminUserRepository adminUserRepository,
             PasswordEncoder passwordEncoder,
             AdminAuthService adminAuthService,
-            EmailVerificationService emailVerificationService) {
+            EmailVerificationService emailVerificationService,
+            CustomerAccountService customerAccounts) {
 
         this.clientUserRepository = clientUserRepository;
         this.adminUserRepository = adminUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminAuthService = adminAuthService;
         this.emailVerificationService = emailVerificationService;
+        this.customerAccounts = customerAccounts;
     }
 
     @Transactional
@@ -121,6 +124,15 @@ public class AuthService {
                     clientUser.getPassword())) {
 
                 return null;
+            }
+
+            /*
+             * UC-18: checked only after the password is right, so the popup
+             * never tells a stranger that an address belongs to an account.
+             */
+            if (clientUser.isDisabled()) {
+                throw new AppExceptions.AccountDisabledException(
+                        customerAccounts.disabledNotice(clientUser));
             }
 
             return new AuthenticatedAccount(

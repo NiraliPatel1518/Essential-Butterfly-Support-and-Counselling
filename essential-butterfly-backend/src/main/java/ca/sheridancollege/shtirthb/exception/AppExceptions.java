@@ -83,6 +83,33 @@ public final class AppExceptions {
         }
     }
 
+    /*
+     * UC-18: the client account was disabled by the administrator.
+     * notice is the "Dear ..., your appointment has been cancelled" text when
+     * disabling cancelled appointments, otherwise null.
+     */
+    public static class AccountDisabledException
+            extends AppBaseException {
+
+        public static final String MESSAGE =
+                "Please contact the administrator.";
+
+        private final String notice;
+
+        public AccountDisabledException() {
+            this(null);
+        }
+
+        public AccountDisabledException(String notice) {
+            super(MESSAGE);
+            this.notice = notice;
+        }
+
+        public String getNotice() {
+            return notice;
+        }
+    }
+
     public static class PayloadTooLargeException
             extends AppBaseException {
 

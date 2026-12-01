@@ -394,6 +394,10 @@ function AdminDashboard() {
               Manage Memory Wall
             </Link>
 
+            <Link to="/admin-customers" className="dashboard-refresh">
+              Manage Customers
+            </Link>
+
             {section !== "features" &&
               section !== "updates" &&
               section !== "newsletter" &&

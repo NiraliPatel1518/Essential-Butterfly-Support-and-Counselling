@@ -50,6 +50,14 @@ public class ClientUser {
     @Column(length = 20)
     private String phoneNumber;
 
+    // UC-18: when the administrator disabled the account (null = active).
+    @Column(name = "disabled_at")
+    private LocalDateTime disabledAt;
+
+    // UC-18: enabled again, and the "account enabled" e-mail is not sent yet.
+    @Column(name = "reenabled_at")
+    private LocalDateTime reenabledAt;
+
     @OneToMany(
             mappedBy = "clientUser",
             cascade = CascadeType.ALL,
@@ -108,6 +116,42 @@ public class ClientUser {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    // ==========================================
+    // ACCOUNT STATUS (UC-18)
+    // ==========================================
+
+    public boolean isDisabled() {
+        return disabledAt != null;
+    }
+
+    public LocalDateTime getDisabledAt() {
+        return disabledAt;
+    }
+
+    public LocalDateTime getReenabledAt() {
+        return reenabledAt;
+    }
+
+    // True while the "your account is enabled" e-mail can still be sent.
+    public boolean isEnableNoticeDue() {
+        return disabledAt == null && reenabledAt != null;
+    }
+
+    // A disabled account has nothing to notify (the database checks this too).
+    public void disable(LocalDateTime now) {
+        this.disabledAt = now;
+        this.reenabledAt = null;
+    }
+
+    public void enable(LocalDateTime now) {
+        this.disabledAt = null;
+        this.reenabledAt = now;
+    }
+
+    public void markEnableNoticeSent() {
+        this.reenabledAt = null;
     }
 
     // ==========================================

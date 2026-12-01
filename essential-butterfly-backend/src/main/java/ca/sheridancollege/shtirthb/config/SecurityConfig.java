@@ -24,7 +24,10 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+
+import ca.sheridancollege.shtirthb.repository.ClientUserRepository;
 
 import io.jsonwebtoken.security.Keys;
 
@@ -116,7 +119,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http,
+            ClientUserRepository clientUserRepository) throws Exception {
 
         http
             .csrf(csrf -> csrf.disable())
@@ -222,6 +226,12 @@ public class SecurityConfig {
                         jwtAuthenticationConverter()
                     )
                 )
+            )
+
+            // UC-18: a disabled client's token stops working at once.
+            .addFilterAfter(
+                new ActiveClientFilter(clientUserRepository),
+                BearerTokenAuthenticationFilter.class
             )
 
             .httpBasic(httpBasic -> httpBasic.disable())

@@ -15,19 +15,21 @@ public final class ExceptionMapping {
     private static final Map<
             Class<? extends AppBaseException>,
             HttpStatus
-    > MAPPINGS = Map.of(
-            DuplicateEmailException.class, HttpStatus.CONFLICT,
-            ResourceNotFoundException.class, HttpStatus.NOT_FOUND,
-            ValidationException.class, HttpStatus.BAD_REQUEST,
-            BusinessRuleException.class, HttpStatus.CONFLICT,
-            ConflictException.class, HttpStatus.CONFLICT,
-            InvalidCredentialsException.class, HttpStatus.UNAUTHORIZED,
-            EmailNotVerifiedException.class, HttpStatus.FORBIDDEN,
-            AccountLockedException.class, HttpStatus.LOCKED,
-            ServiceUnavailableException.class,
-            HttpStatus.SERVICE_UNAVAILABLE,
-            PayloadTooLargeException.class,
-            HttpStatus.valueOf(413)
+    > MAPPINGS = Map.ofEntries(
+            // Map.of() takes at most 10 pairs, so the list uses entries.
+            Map.entry(DuplicateEmailException.class, HttpStatus.CONFLICT),
+            Map.entry(ResourceNotFoundException.class, HttpStatus.NOT_FOUND),
+            Map.entry(ValidationException.class, HttpStatus.BAD_REQUEST),
+            Map.entry(BusinessRuleException.class, HttpStatus.CONFLICT),
+            Map.entry(ConflictException.class, HttpStatus.CONFLICT),
+            Map.entry(InvalidCredentialsException.class, HttpStatus.UNAUTHORIZED),
+            Map.entry(EmailNotVerifiedException.class, HttpStatus.FORBIDDEN),
+            Map.entry(AccountDisabledException.class, HttpStatus.FORBIDDEN),
+            Map.entry(AccountLockedException.class, HttpStatus.LOCKED),
+            Map.entry(ServiceUnavailableException.class,
+                    HttpStatus.SERVICE_UNAVAILABLE),
+            Map.entry(PayloadTooLargeException.class,
+                    HttpStatus.valueOf(413))
     );
 
     public static HttpStatus getStatus(

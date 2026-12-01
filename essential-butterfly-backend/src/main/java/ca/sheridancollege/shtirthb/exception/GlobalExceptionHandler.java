@@ -2,6 +2,7 @@
 package ca.sheridancollege.shtirthb.exception;
 
 import java.time.Instant;
+import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -47,11 +48,22 @@ public class GlobalExceptionHandler {
             HttpServletRequest request,
             String stack) {
 
+        return buildResponse(status, message, null, errorName, request, stack);
+    }
+
+    private ResponseEntity<ErrorResponse> buildResponse(
+            HttpStatus status,
+            String message,
+            Object data,
+            String errorName,
+            HttpServletRequest request,
+            String stack) {
+
         ErrorResponse response = new ErrorResponse(
                 false,
                 status.value(),
                 message,
-                null,
+                data,
                 Instant.now(),
                 new ErrorResponse.ErrorDetails(
                         errorName,
@@ -120,6 +132,33 @@ public class GlobalExceptionHandler {
                                 + "\n"
                                 + stackTraceToString(exception)
                         : null
+        );
+    }
+
+    /*
+     * UC-18: a disabled client. The answer is the usual 403 error body; when
+     * disabling the account cancelled appointments, data.notice holds the
+     * "Dear ..." text the login popup shows.
+     */
+    @ExceptionHandler(AppExceptions.AccountDisabledException.class)
+    public ResponseEntity<ErrorResponse> handleAccountDisabled(
+            AppExceptions.AccountDisabledException exception,
+            HttpServletRequest request) {
+
+        HttpStatus status = ExceptionMapping.getStatus(exception);
+        String errorName = exception.getClass().getSimpleName();
+
+        logError(status, errorName, exception.getMessage(), request, exception);
+
+        return buildResponse(
+                status,
+                exception.getMessage(),
+                exception.getNotice() == null
+                        ? null
+                        : Map.of("notice", exception.getNotice()),
+                errorName,
+                request,
+                null
         );
     }
 

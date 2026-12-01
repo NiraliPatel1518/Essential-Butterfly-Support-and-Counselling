@@ -28,10 +28,12 @@ class AuthServiceTest {
     @Mock PasswordEncoder encoder;
     @Mock AdminAuthService adminAuth;
     @Mock EmailVerificationService emailVerification;
+    @Mock CustomerAccountService customerAccounts;
     AuthService service;
 
     @BeforeEach void setUp() {
-        service = new AuthService(clients, admins, encoder, adminAuth, emailVerification);
+        service = new AuthService(clients, admins, encoder, adminAuth, emailVerification,
+                customerAccounts);
     }
 
     /*

@@ -18,7 +18,8 @@ import jakarta.persistence.Table;
  * REQUESTED  waiting for the administrator
  * CONFIRMED  accepted (a meeting link and calendar event may be attached)
  * DECLINED   refused, with the administrator's reason
- * CANCELLED  withdrawn by the administrator before it started
+ * CANCELLED  withdrawn before it started, by the administrator or (UC-19)
+ *            by the client; cancelledBy says which
  * COMPLETED  the appointment time has passed
  *
  * The client's name, e-mail address and phone number are never copied here;
@@ -33,6 +34,10 @@ public class Appointment {
     public static final String DECLINED = "DECLINED";
     public static final String CANCELLED = "CANCELLED";
     public static final String COMPLETED = "COMPLETED";
+
+    // UC-19: who cancelled a CANCELLED appointment.
+    public static final String BY_CLIENT = "CLIENT";
+    public static final String BY_ADMIN = "ADMIN";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -68,6 +73,10 @@ public class Appointment {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    // UC-19: CLIENT or ADMIN when the status is CANCELLED, otherwise null.
+    @Column(name = "cancelled_by", length = 10)
+    private String cancelledBy;
+
     protected Appointment() {
     }
 
@@ -97,8 +106,19 @@ public class Appointment {
     }
 
     // A cancelled appointment has no meeting link or calendar event any more.
+    // Cancelled by the administrator (also when an account is disabled or deleted).
     public void cancel(String reason, LocalDateTime now) {
+        markCancelled(reason, now, BY_ADMIN);
+    }
+
+    // UC-19: cancelled by the client from My Bookings (a reason is required).
+    public void cancelByClient(String reason, LocalDateTime now) {
+        markCancelled(reason, now, BY_CLIENT);
+    }
+
+    private void markCancelled(String reason, LocalDateTime now, String by) {
         this.status = CANCELLED;
+        this.cancelledBy = by;
         this.statusReason = reason;
         this.meetingLink = null;
         this.meetingLinkSentAt = null;
@@ -161,5 +181,9 @@ public class Appointment {
 
     public LocalDateTime getRequestedAt() {
         return requestedAt;
+    }
+
+    public String getCancelledBy() {
+        return cancelledBy;
     }
 }

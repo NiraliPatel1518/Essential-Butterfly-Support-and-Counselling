@@ -111,6 +111,12 @@ public class AdminAppointmentController {
         return ResponseEntity.ok(appointments.adminList(search, status));
     }
 
+    // UC-19: ids of the newest client cancellations (admin dashboard badge).
+    @GetMapping("/client-cancellations")
+    public ResponseEntity<List<Long>> clientCancellations() {
+        return ResponseEntity.ok(appointments.clientCancellationIds());
+    }
+
     @PostMapping("/{id}/confirm")
     public ResponseEntity<AppointmentActionResponse> confirm(
             @PathVariable Long id,

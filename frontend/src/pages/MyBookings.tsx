@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, fetchMyAppointments } from "../api/appointmentApi";
+import {
+  ApiError,
+  cancelMyAppointment,
+  fetchMyAppointments,
+} from "../api/appointmentApi";
 import type { ClientAppointment } from "../api/appointmentApi";
 import { usePublicFeatures } from "../context/PublicFeatureContext";
 import {
@@ -9,6 +13,124 @@ import {
   formatRange,
 } from "../utils/appointmentFormat";
 import "./ClientAppointments.css";
+
+const REASON_MAX = 500;
+
+/*
+ * UC-19: "Cancel Booking" popup. A reason is required; Yes cancels at once.
+ * Keep booking / Escape closes it without changing anything.
+ */
+function CancelBookingDialog({
+  item,
+  onCancelled,
+  onClose,
+}: {
+  item: ClientAppointment;
+  onCancelled: (updated: ClientAppointment) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const dialog = ref.current;
+
+    if (!dialog || dialog.open) return;
+
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }, []);
+
+  const what = item.status === "REQUESTED" ? "booking request" : "booking";
+
+  const submit = async () => {
+    if (!reason.trim()) {
+      setProblem("Please enter a reason for cancelling.");
+      return;
+    }
+
+    setBusy(true);
+    setProblem("");
+
+    try {
+      onCancelled(await cancelMyAppointment(item.id, reason.trim()));
+    } catch (caught) {
+      setProblem(
+        caught instanceof ApiError
+          ? caught.message
+          : "We could not cancel your booking right now. Please try again."
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      className="client-feedback-dialog"
+      aria-labelledby="cancel-booking-title"
+      onClose={onClose}
+    >
+      <h2 id="cancel-booking-title">Cancel Booking</h2>
+
+      <p>
+        Are you sure you want to cancel the {what} on{" "}
+        <strong>{formatDateTime(item.startsAt)}</strong>?
+      </p>
+
+      <label htmlFor="cancel-booking-reason">
+        Reason for cancelling (required)
+      </label>
+
+      <textarea
+        id="cancel-booking-reason"
+        className="client-cancel-reason"
+        rows={4}
+        maxLength={REASON_MAX}
+        value={reason}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby="cancel-booking-help"
+        onChange={(event) => setReason(event.target.value)}
+      />
+
+      <p id="cancel-booking-help" className="client-booking-time">
+        The clinic will be told about your cancellation. You can cancel up to
+        2 bookings per day.
+      </p>
+
+      {problem && (
+        <p className="client-bookings-error" role="alert">
+          {problem}
+        </p>
+      )}
+
+      <div className="client-cancel-actions">
+        <button
+          type="button"
+          className="client-cancel-confirm"
+          disabled={busy}
+          onClick={() => void submit()}
+        >
+          {busy ? "Cancelling…" : `Yes, cancel ${what}`}
+        </button>
+
+        <button
+          type="button"
+          className="client-feedback-close"
+          disabled={busy}
+          onClick={() => ref.current?.close()}
+        >
+          Keep booking
+        </button>
+      </div>
+    </dialog>
+  );
+}
 
 // The client's own bookings: status, meeting link and feedback. Reached only
 // from the client dashboard.
@@ -19,6 +141,11 @@ function MyBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<ClientAppointment | null>(null);
+
+  // UC-19
+  const [cancelling, setCancelling] = useState<ClientAppointment | null>(null);
+  const [cancelledNotice, setCancelledNotice] = useState("");
+  const cancelOpenerRef = useRef<HTMLElement | null>(null);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -66,6 +193,27 @@ function MyBookings() {
     openerRef.current?.focus();
   };
 
+  const startCancel = (item: ClientAppointment, button: HTMLElement) => {
+    cancelOpenerRef.current = button;
+    setCancelledNotice("");
+    setCancelling(item);
+  };
+
+  const closeCancel = () => {
+    setCancelling(null);
+    cancelOpenerRef.current?.focus();
+  };
+
+  const cancelled = (updated: ClientAppointment) => {
+    setItems((current) =>
+      current.map((item) => (item.id === updated.id ? updated : item))
+    );
+    setCancelling(null);
+    setCancelledNotice(
+      `Your booking on ${formatDateTime(updated.startsAt)} is cancelled.`
+    );
+  };
+
   return (
     <main className="client-bookings-page">
       <div className="client-bookings-wrap">
@@ -86,6 +234,15 @@ function MyBookings() {
             </Link>
           </p>
         )}
+
+        <div aria-live="polite">
+          {cancelledNotice && (
+            <p className="client-cancel-notice" role="status">
+              <span aria-hidden="true">✓ </span>
+              {cancelledNotice}
+            </p>
+          )}
+        </div>
 
         {loading && <p role="status">Loading your bookings…</p>}
 
@@ -146,9 +303,23 @@ function MyBookings() {
                     <strong>
                       {item.status === "DECLINED"
                         ? "Reason for declining: "
-                        : "Reason for cancelling: "}
+                        : item.cancelledBy === "CLIENT"
+                          ? "Your reason for cancelling: "
+                          : "Reason for cancelling: "}
                     </strong>
                     {item.statusReason}
+                  </p>
+                )}
+
+                {item.canCancel && (
+                  <p>
+                    <button
+                      type="button"
+                      className="client-cancel-link"
+                      onClick={(event) => startCancel(item, event.currentTarget)}
+                    >
+                      Cancel Booking
+                    </button>
                   </p>
                 )}
 
@@ -213,6 +384,14 @@ function MyBookings() {
           </div>
         )}
       </dialog>
+
+      {cancelling && (
+        <CancelBookingDialog
+          item={cancelling}
+          onCancelled={cancelled}
+          onClose={closeCancel}
+        />
+      )}
     </main>
   );
 }

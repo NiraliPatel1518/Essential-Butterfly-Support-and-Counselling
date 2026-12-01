@@ -22,6 +22,7 @@ import { WEEKDAYS, formatDay, minutesLabel } from "../utils/appointmentFormat";
 import AdminAppointmentCard from "./AdminAppointmentCard";
 import "./Dashboard.css";
 import "./AdminAppointments.css";
+import { markCancellationsSeen } from "../utils/cancellationBadge";
 
 const LENGTHS = [30, 45, 60, 75, 90, 105, 120];
 
@@ -93,6 +94,14 @@ function AdminAppointments() {
 
       setPending(waiting);
       setAll(everything);
+
+      // UC-19: client cancellations shown here no longer count on the
+      // dashboard badge.
+      markCancellationsSeen(
+        everything
+          .filter((item) => item.cancelledBy === "CLIENT")
+          .map((item) => item.id)
+      );
     },
     []
   );

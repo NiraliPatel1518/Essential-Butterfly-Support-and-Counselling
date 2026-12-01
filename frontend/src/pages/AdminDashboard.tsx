@@ -7,6 +7,8 @@ import AdminUpdates from "./AdminUpdates";
 import AdminTestimonials from "./AdminTestimonials";
 import AdminNewsletter from "./AdminNewsletter";
 import AdminContent from "./AdminContent";
+import { fetchClientCancellationIds } from "../api/appointmentApi";
+import { countUnseenCancellations } from "../utils/cancellationBadge";
 import "./Dashboard.css";
 
 type ContactMessage = {
@@ -164,6 +166,25 @@ function AdminDashboard() {
   useEffect(() => {
     void refreshCurrentSection();
   }, [refreshCurrentSection]);
+
+  // UC-19: bookings cancelled by customers that the admin has not seen yet.
+  const [newCancellations, setNewCancellations] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchClientCancellationIds()
+      .then((ids) => {
+        if (active) setNewCancellations(countUnseenCancellations(ids));
+      })
+      .catch(() => {
+        // The badge is only a hint; the dashboard handles sign-in problems.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Populate the intake overview count as soon as the dashboard opens.
   useEffect(() => {
@@ -388,6 +409,13 @@ function AdminDashboard() {
           <div className="dashboard-header-actions">
             <Link to="/admin-appointments" className="dashboard-refresh">
               Manage Appointments
+              {newCancellations > 0 && (
+                <span className="dashboard-badge">
+                  {" "}
+                  {newCancellations} new{" "}
+                  {newCancellations === 1 ? "cancellation" : "cancellations"}
+                </span>
+              )}
             </Link>
 
             <Link to="/admin-memory-wall" className="dashboard-refresh">

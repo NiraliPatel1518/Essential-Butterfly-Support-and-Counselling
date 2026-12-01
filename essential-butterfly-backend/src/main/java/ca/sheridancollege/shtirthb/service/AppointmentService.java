@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,11 @@ public class AppointmentService {
     private static final int LINK_MAX = 2000;
     private static final int TEXT_MAX = 4000;
     private static final int SEARCH_MAX = 80;
+
+    // UC-19 business rules (per clinic day, America/Toronto).
+    static final int REQUESTS_PER_DAY = 1;
+    static final int CLIENT_CANCELLATIONS_PER_DAY = 2;
+    private static final int BADGE_MAX = 200;
 
     private static final Set<String> STATUSES = Set.of(
             Appointment.REQUESTED,
@@ -103,6 +109,19 @@ public class AppointmentService {
             throw new AppExceptions.AccountDisabledException();
         }
 
+        // UC-19: one booking request per clinic day (every request counts,
+        // even one that was cancelled or declined later).
+        LocalDateTime now = clock.now();
+
+        if (appointments.countRequestedBetween(
+                client.getId(), startOfDay(now), startOfDay(now).plusDays(1))
+                >= REQUESTS_PER_DAY) {
+
+            throw new AppExceptions.BusinessRuleException(
+                    "You can request only one appointment per day. "
+                    + "Please try again tomorrow.");
+        }
+
         AppointmentScheduleService.OpenSlot slot =
                 schedule.requireOpenSlot(startsAt);
 
@@ -113,9 +132,9 @@ public class AppointmentService {
                         client,
                         slot.startsAt(),
                         slot.endsAt(),
-                        clock.now()));
+                        now));
 
-        return toClientResponse(saved, null);
+        return toClientResponse(saved, null, now);
     }
 
     @Transactional
@@ -126,16 +145,107 @@ public class AppointmentService {
                         new AppExceptions.ResourceNotFoundException(
                                 "Client account"));
 
-        appointments.completeFinished(clock.now());
+        LocalDateTime now = clock.now();
+
+        appointments.completeFinished(now);
 
         List<Appointment> own = appointments.findAllForClient(client.getId());
-
         Map<Long, AppointmentFeedback> feedbackById = feedbackFor(own);
 
         return own.stream()
-                .map(a -> toClientResponse(a, feedbackById.get(a.getId())))
+                .map(a -> toClientResponse(a, feedbackById.get(a.getId()), now))
                 .toList();
     }
+
+    /*
+     * UC-19: the client cancels their own booking. It is cancelled at once
+     * (no approval). Rules: a reason is required; only their own requested
+     * or confirmed booking; not once it has started; at most 2 cancellations
+     * per clinic day. The slot becomes bookable again by itself, because the
+     * schedule ignores cancelled bookings (the "hide before start" setting
+     * still applies). E-mail and Google Calendar follow in
+     * ClientCancellationWorkflowService, after this transaction.
+     */
+    @Transactional
+    public ClientCancelResult cancelByClient(
+            Long id,
+            String reason,
+            String clientEmail) {
+
+        String cleanReason = cleanText(reason, REASON_MAX);
+
+        if (cleanReason == null) {
+            throw new AppExceptions.ValidationException(
+                    "Please enter a reason for cancelling.");
+        }
+
+        ClientUser client = clients.findByEmail(clientEmail)
+                .orElseThrow(() ->
+                        new AppExceptions.ResourceNotFoundException(
+                                "Client account"));
+
+        // Same lock as a new booking: the limit is counted safely and the
+        // freed slot is never handed out twice.
+        schedule.lockForBooking();
+
+        Appointment appointment = find(id);
+
+        // Someone else's booking looks exactly like a missing one.
+        if (appointment.getClient() == null
+                || !client.getId().equals(appointment.getClient().getId())) {
+
+            throw new AppExceptions.ResourceNotFoundException("Appointment");
+        }
+
+        LocalDateTime now = clock.now();
+        String previousStatus = appointment.getStatus();
+
+        if (!Appointment.REQUESTED.equals(previousStatus)
+                && !Appointment.CONFIRMED.equals(previousStatus)) {
+
+            throw new AppExceptions.BusinessRuleException(
+                    "This booking can no longer be cancelled.");
+        }
+
+        if (!now.isBefore(appointment.getStartsAt())) {
+            throw new AppExceptions.BusinessRuleException(
+                    "This appointment has already started or passed, "
+                    + "so it cannot be cancelled.");
+        }
+
+        if (appointments.countClientCancellationsBetween(
+                client.getId(), startOfDay(now), startOfDay(now).plusDays(1))
+                >= CLIENT_CANCELLATIONS_PER_DAY) {
+
+            throw new AppExceptions.BusinessRuleException(
+                    "You can cancel up to " + CLIENT_CANCELLATIONS_PER_DAY
+                    + " bookings per day. Please contact us if you need to "
+                    + "cancel another one.");
+        }
+
+        String removedEventId = appointment.getGoogleEventId();
+
+        auditTrail.actAsClient(client.getId());
+
+        appointment.cancelByClient(cleanReason, now);
+        appointments.saveAndFlush(appointment);
+
+        return new ClientCancelResult(
+                toClientResponse(appointment, feedbackOf(id), now),
+                removedEventId,
+                client.getFullName(),
+                client.getEmail(),
+                previousStatus);
+    }
+
+    public record ClientCancelResult(
+            ClientAppointmentResponse appointment,
+            String removedEventId,
+            String clientName,
+            String clientEmail,
+            String previousStatus) {
+    }
+
 
     // -------------------------------------------------------------- admin
 
@@ -400,6 +510,13 @@ public class AppointmentService {
         return toAdminResponse(appointment, saved, now);
     }
 
+    // UC-19: ids of the newest client cancellations (admin dashboard badge).
+    @Transactional(readOnly = true)
+    public List<Long> clientCancellationIds() {
+        return appointments.findClientCancellationIds(
+                PageRequest.of(0, BADGE_MAX));
+    }
+
     // For the workflow: the current admin view of one appointment.
     @Transactional(readOnly = true)
     public AdminAppointmentResponse adminView(Long id) {
@@ -408,6 +525,11 @@ public class AppointmentService {
     }
 
     // ------------------------------------------------------------ helpers
+
+    // Midnight at the start of the clinic day that contains "now".
+    private LocalDateTime startOfDay(LocalDateTime now) {
+        return now.toLocalDate().atStartOfDay();
+    }
 
     private Appointment find(Long id) {
 
@@ -517,7 +639,13 @@ public class AppointmentService {
 
     private ClientAppointmentResponse toClientResponse(
             Appointment a,
-            AppointmentFeedback feedback) {
+            AppointmentFeedback feedback,
+            LocalDateTime now) {
+
+        boolean canCancel =
+                now.isBefore(a.getStartsAt())
+                && (Appointment.REQUESTED.equals(a.getStatus())
+                        || Appointment.CONFIRMED.equals(a.getStatus()));
 
         return new ClientAppointmentResponse(
                 a.getId(),
@@ -530,7 +658,9 @@ public class AppointmentService {
                 feedback == null || feedback.getFeedbackUpdatedAt() == null
                         ? null
                         : feedback.getFeedbackUpdatedAt().toString(),
-                a.getRequestedAt().toString());
+                a.getRequestedAt().toString(),
+                a.getCancelledBy(),
+                canCancel);
     }
 
     private AdminAppointmentResponse toAdminResponse(
@@ -573,6 +703,7 @@ public class AppointmentService {
                 a.getRequestedAt().toString(),
                 started,
                 cancellable,
-                feedbackDue);
+                feedbackDue,
+                a.getCancelledBy());
     }
 }

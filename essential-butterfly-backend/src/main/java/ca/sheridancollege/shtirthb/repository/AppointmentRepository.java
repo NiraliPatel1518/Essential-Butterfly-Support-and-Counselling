@@ -3,6 +3,7 @@ package ca.sheridancollege.shtirthb.repository;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -96,6 +97,48 @@ public interface AppointmentRepository
             @Param("clientId") Long clientId,
             @Param("reason") String reason,
             @Param("since") LocalDateTime since);
+
+    // UC-19: how many appointments this client requested in [from, to).
+    @Query("""
+            select count(a)
+              from Appointment a
+             where a.client.id = :clientId
+               and a.requestedAt >= :from
+               and a.requestedAt < :to
+            """)
+    long countRequestedBetween(
+            @Param("clientId") Long clientId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    /*
+     * UC-19: how many bookings this client cancelled in [from, to).
+     * A cancelled row never changes again, so updated_at is when it was
+     * cancelled.
+     */
+    @Query("""
+            select count(a)
+              from Appointment a
+             where a.client.id = :clientId
+               and a.status = 'CANCELLED'
+               and a.cancelledBy = 'CLIENT'
+               and a.updatedAt >= :from
+               and a.updatedAt < :to
+            """)
+    long countClientCancellationsBetween(
+            @Param("clientId") Long clientId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    // UC-19: the newest client cancellations, for the admin dashboard badge.
+    @Query("""
+            select a.id
+              from Appointment a
+             where a.status = 'CANCELLED'
+               and a.cancelledBy = 'CLIENT'
+             order by a.updatedAt desc, a.id desc
+            """)
+    List<Long> findClientCancellationIds(Pageable page);
 
     // Accepted appointments whose time has passed become Completed.
     @Modifying(clearAutomatically = true, flushAutomatically = true)

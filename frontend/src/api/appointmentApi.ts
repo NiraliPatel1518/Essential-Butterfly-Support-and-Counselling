@@ -60,6 +60,9 @@ export type ClientAppointment = {
   feedback: string | null;
   feedbackUpdatedAt: string | null;
   requestedAt: string;
+  // UC-19: who cancelled a cancelled booking, and whether it can be cancelled now
+  cancelledBy?: "CLIENT" | "ADMIN" | null;
+  canCancel?: boolean;
 };
 
 export type AdminAppointment = {
@@ -81,6 +84,8 @@ export type AdminAppointment = {
   started: boolean;
   canCancel: boolean;
   feedbackDue: boolean;
+  // UC-19: "CLIENT" when the customer cancelled it themselves
+  cancelledBy?: "CLIENT" | "ADMIN" | null;
 };
 
 export type ActionResult = {
@@ -162,6 +167,18 @@ export function fetchMyAppointments(): Promise<ClientAppointment[]> {
   });
 }
 
+// UC-19: the client cancels their own booking; a reason is required.
+export function cancelMyAppointment(
+  id: number,
+  reason: string
+): Promise<ClientAppointment> {
+  return requestJson<ClientAppointment>(`/api/appointments/${id}/cancel`, {
+    method: "POST",
+    headers: clientHeaders(JSON_TYPE),
+    body: JSON.stringify({ reason }),
+  });
+}
+
 // ------------------------------------------------------------------- admin
 
 export function fetchRules(): Promise<AvailabilityRule[]> {
@@ -210,6 +227,13 @@ export function saveSettings(
     method: "PUT",
     headers: adminHeaders(JSON_TYPE),
     body: JSON.stringify({ hideHoursBeforeStart }),
+  });
+}
+
+// UC-19: ids of the newest bookings cancelled by customers (dashboard badge).
+export function fetchClientCancellationIds(): Promise<number[]> {
+  return requestJson<number[]>("/api/admin/appointments/client-cancellations", {
+    headers: adminHeaders(),
   });
 }
 

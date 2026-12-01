@@ -27,7 +27,7 @@ type Props = {
   onFailure: (error: unknown) => void;
 };
 
-type Popup = "none" | "reason" | "invite" | "feedback" | "notes";
+type Popup = "none" | "reason" | "invite" | "feedback" | "notes" | "clientReason";
 
 // A native <dialog>: focus stays inside, Escape closes it, and focus goes back
 // to the link that opened it. Closing never saves anything.
@@ -259,7 +259,24 @@ function AdminAppointmentCard({
           <span>{formatDateTime(appointment.requestedAt)}</span>
         </div>
 
-        {appointment.statusReason && (
+        {/* UC-19: the customer cancelled it; their reason opens in a popup */}
+        {appointment.cancelledBy === "CLIENT" && (
+          <div className="appt-cell appt-cell-wide">
+            <span className="appt-cell-label">Cancelled by</span>
+            <span>
+              The customer{" "}
+              <button
+                type="button"
+                className="appt-link-button"
+                onClick={(event) => open("clientReason", event.currentTarget)}
+              >
+                Cancellation Reason
+              </button>
+            </span>
+          </div>
+        )}
+
+        {appointment.statusReason && appointment.cancelledBy !== "CLIENT" && (
           <div className="appt-cell appt-cell-wide">
             <span className="appt-cell-label">
               {appointment.status === "DECLINED"
@@ -473,6 +490,23 @@ function AdminAppointmentCard({
                 </button>
               )}
             </div>
+          </div>
+        </Popup>
+      )}
+
+      {popup === "clientReason" && (
+        <Popup
+          title="Cancellation Reason"
+          labelId={`appt-pop-client-reason-${uid}`}
+          onClose={closed}
+        >
+          <div className="appt-admin-section">
+            <p className="appt-admin-muted">
+              {appointment.clientName} cancelled the appointment on{" "}
+              {formatDateTime(appointment.startsAt)}.
+            </p>
+
+            <p className="appt-client-reason">{appointment.statusReason}</p>
           </div>
         </Popup>
       )}

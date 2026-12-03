@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { apiUrl } from "../api/api";
 import { readFriendlyError } from "../api/errors";
 import "./AdminSecurityModals.css";
+import AccessibleDialog from "./AccessibleDialog";
 
 interface Props {
   challengeToken: string;
@@ -196,7 +197,7 @@ export default function AdminLoginOtpModal({
   return (
     <div className="admin-security-backdrop">
 
-      <section
+      <AccessibleDialog onDismiss={() => { if (!busy) onCancel(); }}
         className="admin-security-modal"
         role="dialog"
         aria-modal="true"
@@ -249,7 +250,6 @@ export default function AdminLoginOtpModal({
             placeholder="Enter code"
             required
             disabled={busy}
-            autoFocus
           />
 
           {error && (
@@ -323,7 +323,7 @@ export default function AdminLoginOtpModal({
           Cancel and return to login
         </button>
 
-      </section>
+      </AccessibleDialog>
 
     </div>
   );

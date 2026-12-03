@@ -23,6 +23,10 @@ describe("FriendlyApiError", () => {
 });
 
 describe("readFriendlyError: messages from the server", () => {
+  test("does not present a gateway HTML page as a form error", async () => {
+    expect(await readFriendlyError(reply(503, "<!doctype html><h1>Unavailable</h1>")))
+      .toBe("The service is temporarily unavailable. Please try again shortly.");
+  });
   test("uses the message field", async () => {
     expect(await readFriendlyError(reply(400, JSON.stringify({ message: "Email is taken." })))).toBe("Email is taken.");
   });

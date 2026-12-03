@@ -45,6 +45,7 @@ function Updates() {
   const [error, setError] = useState("");
 
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const loadUpdates = useCallback(async () => {
     setLoading(true);
@@ -109,6 +110,11 @@ function Updates() {
   useEffect(() => {
     if (!selected) return;
 
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    }
     closeRef.current?.focus();
 
     const handleKey = (event: KeyboardEvent) => {
@@ -126,7 +132,10 @@ function Updates() {
     };
 
     document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      if (dialog?.open) dialog.close?.();
+    };
   }, [selected, navigate]);
 
   if (loading) {
@@ -155,7 +164,7 @@ function Updates() {
         <div className="updates-modal-backdrop" onMouseDown={(e) => {
           if (e.target === e.currentTarget) navigate("/updates");
         }}>
-          <section
+          <dialog ref={dialogRef}
             className="updates-modal"
             role="dialog"
             aria-modal="true"
@@ -227,7 +236,7 @@ function Updates() {
                       link.includes("instagram") ? "Instagram" :
                       link.includes("facebook") ? "Facebook" :
                       link.includes("linkedin") ? "LinkedIn" :
-                      link.includes("youtube") ? "YouTube" : "External link"
+                      link.includes("youtube") ? "YouTube" : "Visit link"
                     } (opens in a new tab)`}
                   >
                     {link.includes("instagram") ? "Instagram" :
@@ -244,7 +253,7 @@ function Updates() {
                 Close update
               </button>
             </div>
-          </section>
+          </dialog>
         </div>
       </main>
     );

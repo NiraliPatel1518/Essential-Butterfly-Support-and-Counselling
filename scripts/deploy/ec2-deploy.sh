@@ -154,10 +154,13 @@ build_and_replace() {
 }
 
 site_is_healthy() {
-    local i
+    local i port
+    port="$("${COMPOSE[@]}" port gateway 80 | head -n1)" || return 1
+    port="${port##*:}"
+    [[ "$port" =~ ^[0-9]+$ ]] || return 1
     for ((i = 1; i <= HEALTH_TRIES; i++)); do
-        if curl -fsS --max-time 5 -o /dev/null http://localhost:5173/ \
-           && curl -fsS --max-time 5 -o /dev/null http://localhost:5173/api/features; then
+        if curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$port/" \
+           && curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$port/api/features"; then
             echo "Healthy after $((i * 5)) s."
             return 0
         fi

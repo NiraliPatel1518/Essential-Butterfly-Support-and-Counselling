@@ -27,6 +27,7 @@ function isUsefulMessage(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const message = value.trim();
   if (!message) return false;
+  if (message.length > 500 || /<\/?[a-z!][^>]*>|^\s*[\[{]|exception:|\bat [\w.$]+\([^)]*:\d+\)/i.test(message)) return false;
 
   return !/^(error\s*)?\d{3}(\s|$)|request failed\s*\(?\d{3}\)?/i.test(
     message,

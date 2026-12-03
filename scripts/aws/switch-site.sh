@@ -77,7 +77,10 @@ ec2)
     "${COMPOSE[@]}" up -d --no-deps backend frontend
     "${COMPOSE[@]}" up -d --no-deps gateway
     "${COMPOSE[@]}" restart gateway
-    answers "http://localhost:5173" 36 \
+    binding="$("${COMPOSE[@]}" port gateway 80 | head -n1)"
+    port="${binding##*:}"
+    [[ "$port" =~ ^[0-9]+$ ]] || fail "Gateway has no published HTTP port."
+    answers "http://127.0.0.1:$port" 36 \
         || fail "The containers on this server do not answer yet; the public address still goes to ECS. Check: ${COMPOSE[*]} logs backend"
 
     log "2. Putting the old Caddyfile back"

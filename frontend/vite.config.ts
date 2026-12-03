@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    port: Number(process.env.FRONTEND_DEV_PORT || 5173),
     strictPort: true,
     proxy: {
       '/api': {

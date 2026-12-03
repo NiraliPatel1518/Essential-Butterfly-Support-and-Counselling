@@ -54,8 +54,8 @@ function Services({ preview }: { preview?: PageContent }) {
                 {service.comingSoon ? (
                   <span className="coming-soon">In development</span>
                 ) : (
-                  <Link to="/contact" aria-label={`Ask about ${service.title}`}>
-                    Ask about this service <span aria-hidden="true">→</span>
+                  <Link to="/contact">
+                    Ask about {service.title} <span aria-hidden="true">→</span>
                   </Link>
                 )}
               </article>

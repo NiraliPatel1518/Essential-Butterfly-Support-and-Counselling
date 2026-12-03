@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { apiUrl } from "../api/api";
 import { readFriendlyError } from "../api/errors";
 import "./AdminSecurityModals.css";
+import AccessibleDialog from "./AccessibleDialog";
 
 interface Profile {
   fullName: string;
@@ -444,7 +445,7 @@ export default function AdminAccountSettings() {
 
         <div className="admin-security-backdrop">
 
-          <section
+          <AccessibleDialog onDismiss={() => { if (!busy) setModalOpen(false); }}
             className="admin-security-modal"
             role="dialog"
             aria-modal="true"
@@ -641,7 +642,7 @@ export default function AdminAccountSettings() {
               The code expires in 10 minutes. Five incorrect attempts are allowed, with up to three resend requests.
             </p>
 
-          </section>
+          </AccessibleDialog>
 
         </div>
 

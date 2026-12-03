@@ -169,7 +169,10 @@ export default function MemoryWall() {
                 title={playing ? "Pause slideshow" : "Play slideshow"}
                 onClick={() => setPlaying((value) => !value)}
               >
-                <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+                  <path d={playing ? "M3 2h4v12H3zm6 0h4v12H9z" : "M4 2v12l9-6z"} />
+                </svg>
+                {playing ? "Pause slideshow" : "Play slideshow"}
               </button>
 
               <div

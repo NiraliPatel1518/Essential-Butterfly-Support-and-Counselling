@@ -34,6 +34,19 @@
   font-size: 24px;
 }
 
+dialog.admin-security-modal[open], dialog.testimonial-modal[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+dialog.admin-security-modal::backdrop, dialog.testimonial-modal::backdrop {
+  background: rgb(28 13 39 / 60%);
+}
+
 .admin-security-eyebrow {
   margin: 0 0 8px;
   color: #8a6b9e;

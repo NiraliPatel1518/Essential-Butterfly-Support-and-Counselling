@@ -13,6 +13,17 @@ const routes = [
   ["/signup", /create your/i],
   ["/login", /support starts/i],
   ["/forgot-password", /forgot your password/i],
+  ["/about", /lived experience/i],
+  ["/services", /support shaped/i],
+  ["/reset-password", /reset your password/i],
+  ["/newsletter/unsubscribe", /newsletter preferences/i],
+  ["/privacy", /privacy/i],
+  ["/terms", /terms of use/i],
+  ["/accessibility", /accessibility/i],
+  ["/sitemap", /site map/i],
+  ["/updates", /updates from/i],
+  ["/testimonials", /stories from/i],
+  ["/not-a-real-page", /find your way/i],
 ];
 
 const report = [];

@@ -175,6 +175,16 @@
 }
 
 .memory-feature button.memory-feature-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: .65rem 1rem;
+  border: 1px solid #795593;
   background: #f1ebf6;
   font-size: 1rem;
   font-weight: 700;

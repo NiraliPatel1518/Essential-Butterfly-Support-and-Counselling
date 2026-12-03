@@ -19,7 +19,7 @@ function Icon({ name }: { name: IconName }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-const instagramUrl = import.meta.env.VITE_INSTAGRAM_URL || "https://www.instagram.com/";
+const instagramUrl = import.meta.env.VITE_INSTAGRAM_URL?.trim() || "https://www.instagram.com/essentialbutterflyy/";
 const facebookUrl = import.meta.env.VITE_FACEBOOK_URL || "https://www.facebook.com/";
 const linkedinUrl = import.meta.env.VITE_LINKEDIN_URL || "https://www.linkedin.com/";
 const locationUrl = import.meta.env.VITE_LOCATION_URL || "https://www.google.com/maps/search/?api=1&query=Oakville%2C%20Burlington%2C%20Waterdown%2C%20Ontario";

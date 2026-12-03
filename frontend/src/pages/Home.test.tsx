@@ -57,7 +57,7 @@ describe("Home page: the fixed content", () => {
   it("shows the logo and the images with descriptions", async () => {
     await show(ALL_ON);
 
-    expect(screen.getByRole("img", { name: "Essential Butterfly Support and Counselling" })).toHaveAttribute("src", "/images/essential-butterfly-logo.png");
+    expect(screen.getByLabelText("Butterfly resting on a snapdragon flower")).toHaveAttribute("poster", "/images/hero-butterfly-poster.jpg");
     expect(screen.getByRole("img", { name: /Peaceful mountain landscape/ })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Casey, founder of Essential Butterfly/ })).toBeInTheDocument();
   });

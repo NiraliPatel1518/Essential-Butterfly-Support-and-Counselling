@@ -9,15 +9,13 @@ It lists our testing tools, how to run the tests, what each group of tests cover
 
 | Area | Tool | Number of tests | Result |
 |---|---|---|---|
-| Frontend (pages, components, routing, API address) | Vitest + React Testing Library | 854 (in 62 files) | 854 pass |
-| Backend unit tests (services) | JUnit 5 + Mockito | 608 | 608 pass |
-| Backend API tests (controllers) | JUnit 5 + Mockito + MockMvc | 126 | 126 pass |
-| Backend config, security rules, error handling, admin setup | JUnit 5 + Mockito | 60 | 60 pass |
-| Backend integration tests (real database) | Spring Boot Test + Testcontainers + PostgreSQL | 325 | 325 pass |
-| **Total automated tests** | | **1,973** | **1,973 pass, 0 skipped** |
+| Frontend (pages, components, routing, API address) | Vitest + React Testing Library | 905 (in 64 files) | 905 pass |
+| Backend (unit, API, config, security rules, integration with a real database) | JUnit 5 + Mockito + MockMvc + Testcontainers + PostgreSQL | 1,197 | 1,197 pass |
+| **Total automated tests** | | **2,102** | **2,102 pass, 0 skipped** |
+| Sprint 4 checks that run in the pipeline (accessibility scan, nginx security settings, gateway security, end-to-end) | Playwright, axe-core, Node scripts | 16 page scans + 26 + 8 + 4 checks | All pass |
 | Mobile layout (manual) | Chrome DevTools + Playwright screenshots | 12 pages x 3 screen sizes | See "Manual testing" |
 
-The backend total is 1,119 tests (608 + 126 + 60 + 325). Every service, controller and page in the project has its own tests. Last full run: 14 November 2026. Frontend line coverage is 91.7% (see "Test coverage").
+Last full run: 2 December 2026 (backend: CI/CD Pipeline #201; frontend: `npm test`). On 14 November the backend had 1,119 tests (608 service, 126 controller, 60 config and security, 325 integration). Since then 78 more were added, 46 of them for UC-18 and UC-19 (see "Sprint 4 automated tests"). Every service, controller and page in the project has its own tests. Frontend line coverage was 91.7% on 14 November (see "Test coverage").
 
 ## Testing tools
 
@@ -33,6 +31,10 @@ The backend total is 1,119 tests (608 + 126 + 60 + 325). Every service, controll
 | **Spring Boot Test** | Starts the real application for the integration tests. |
 | **Testcontainers + Docker** | Starts a real, temporary PostgreSQL database for the integration tests and removes it afterwards. |
 | **GitHub Actions** | Runs the tests automatically on each push and pull request. |
+| **Playwright** | Opens a real Chromium browser for the end-to-end tests and the accessibility scan. |
+| **axe-core** | Scans each page for accessibility problems (WCAG 2.0 and 2.1, levels A and AA). |
+| **Node test scripts** | Small scripts in `frontend/scripts/` that check the nginx settings and send real requests to the running gateway. |
+| **Docker Compose** | Starts the whole site (database, backend, frontend, gateway) for the Sprint 4 checks. |
 | **Chrome DevTools / Playwright** | Manual and screenshot-based mobile layout testing. |
 
 ## How we test (test levels)
@@ -84,6 +86,25 @@ Useful variations:
 
 The first integration run downloads the PostgreSQL image, so it takes longer.
 
+### Sprint 4 checks (security, accessibility, end-to-end)
+
+The nginx check needs only Node. The other three need the whole site running, so start it first (Docker Desktop must be running):
+
+```bash
+docker compose up -d --build
+docker compose restart gateway   # only needed if the backend was recreated
+cd frontend
+npm ci
+npx playwright install chromium  # first time only
+
+npm run test:nginx     # nginx security settings (no Docker needed)
+npm run test:a11y      # accessibility scan of 8 pages at 2 widths
+npm run test:gateway   # security headers, upload limit, rate limit
+npm run test:e2e       # Memory Wall slideshow in a real browser
+```
+
+Wait about a minute after `docker compose up` before the last three, because the backend needs time to start. If the Memory Wall or Appointments pages are switched OFF in the admin area, the scan and the end-to-end tests cannot open them. CI always starts with a fresh database, so this does not happen there.
+
 ## Safety: no real SMS or email in tests
 
 - **SMS (Twilio):** the free Twilio plan has only 100 messages and the rest are kept for the demo. The integration tests set the Twilio settings to empty, so the app stops with "Phone verification is not configured" before it contacts Twilio. This is true even if real Twilio keys exist on the computer. The unit tests replace the sender with a fake.
@@ -98,10 +119,14 @@ Tests run automatically on GitHub every time someone pushes code or opens a pull
 
 | Workflow | Job | What it runs |
 |---|---|---|
-| **Tests** (`.github/workflows/tests.yml`) | Frontend tests (Vitest) | `npm run build`, then all 854 frontend tests |
-| **CI/CD Pipeline** (`.github/workflows/ci-cd.yml`) | Build Backend | `mvn clean package`, which builds the backend and runs all 1,119 backend tests (GitHub provides Docker for the integration tests) |
-| | Build and Test Frontend | `npm run build` and the frontend tests |
-| | Docker Build and Integration Tests | Builds the containers, starts them and checks the database, backend and frontend |
+| **Tests** (`.github/workflows/tests.yml`) | Frontend tests (Vitest) | `npm run build`, then all frontend tests |
+| **CI/CD Pipeline** (`.github/workflows/ci-cd.yml`) | Build Backend and Run Tests | `mvn clean package`, which builds the backend and runs all 1,197 backend tests (GitHub provides Docker for the integration tests) |
+| | Build and Test Frontend | `npm run build`, the frontend tests, and the nginx security settings check |
+| | Docker Build and Integration Tests | Builds the containers, starts them, checks the database, backend and frontend, then runs the accessibility scan, the gateway security tests and the end-to-end tests |
+| | Publish Docker Images | Only on `main`, and only if all jobs above passed |
+| **Deploy to EC2** (`.github/workflows/deploy.yml`) | Deploy | Only on `main`, only after the CI/CD Pipeline succeeded |
+
+**If any test fails, the pipeline stops:** the failed job turns red, the images are not published and the site is not deployed. Test reports (accessibility, nginx, gateway, end-to-end) are saved with each run as the `test-reports` artifact.
 
 **How to see them:**
 
@@ -113,7 +138,37 @@ Tests run automatically on GitHub every time someone pushes code or opens a pull
 
 The badge at the top of this file shows the result of the latest **Tests** run.
 
-## Backend integration test flows (325 tests)
+## Sprint 4 automated tests
+
+These tests cover only the new Sprint 4 use cases. They run automatically in the pipeline.
+
+| Use case | What is tested | Tests | Tool | Pipeline job |
+|---|---|---|---|---|
+| UC-13 CI/CD pipeline | Every push builds and tests the site. A failed test stops publishing and deploying. | Pipeline itself | GitHub Actions | All jobs |
+| UC-13 / security | Both nginx files (development gateway and production) keep the security headers, the 26 MB upload limit, the request rate limit, the connection limit and the hidden server version | 26 checks (13 per file) | Node script `nginx-config-check.mjs` | Build and Test Frontend |
+| UC-13 / security | The running gateway sends the security headers on pages, API answers and error pages, hides the nginx version, answers 200 on `/gateway-health`, refuses an upload over 26 MB with 413, does not refuse a small request, and slows down 150 requests sent at once | 8 checks | Node script `gateway-security.mjs` | Docker Build and Integration Tests |
+| UC-14 real database and photo storage | Photos are stored through local or S3 storage with the same rules (type, size, name) | `LocalPhotoStorageTest` (13), `S3PhotoStorageTest` (7) | JUnit 5 + Mockito | Build Backend and Run Tests |
+| UC-15 Memory Wall slideshow | Heading, loading, empty and error states, first photo, auto-advance and wrap, dot buttons, pause and play, hover pause, one photo has no controls, reduced motion | 17 | Vitest + React Testing Library (`MemoryWall.test.tsx`) | Build and Test Frontend |
+| UC-15 Memory Wall slideshow | The page works through the gateway, API and database; the slideshow moves on by itself; a visitor can choose a photo, pause and play; no auto-play with reduced motion | 4 | Playwright (`e2e-memory-wall.mjs`) | Docker Build and Integration Tests |
+| UC-15 accessibility | 8 public pages (home, contact, resources, memory wall, appointments, signup, login, forgot password) at 1280 px and 390 px have no WCAG 2.0 and 2.1 A and AA errors | 16 page scans | Playwright + axe-core (`accessibility.mjs`) | Docker Build and Integration Tests |
+| UC-18 administrator manages customer accounts | Disable, enable and delete; only the appointments the administrator saw are cancelled; if the list changed nothing is changed; no double disable or enable; the "Notify customer" e-mail is due once; the text a disabled customer sees; calendar or e-mail problems give a warning and never undo the change | `CustomerAccountServiceTest` (18), `CustomerAccountWorkflowServiceTest` (7) | JUnit 5 + Mockito | Build Backend and Run Tests |
+| UC-18 disabled account | A signed-in client whose account is disabled gets 403 `AccountDisabledException` on every request; administrators, visitors, active clients and deleted accounts pass | `ActiveClientFilterTest` (5) | JUnit 5 + Mockito | Build Backend and Run Tests |
+| UC-19 customer cancels a booking | A reason is required; only the client's own requested or confirmed bookings that have not started can be cancelled; at most 2 cancellations a day; the booking is marked as cancelled by the client | `ClientCancelBookingTest` (12) | JUnit 5 + Mockito | Build Backend and Run Tests |
+| UC-19 follow-up steps | The calendar event is removed and the administrators are e-mailed; a calendar or e-mail problem never undoes the cancellation | `ClientCancellationWorkflowServiceTest` (4) | JUnit 5 + Mockito | Build Backend and Run Tests |
+
+Each script writes a report to `frontend/test-results/`. Each test has a comment that says what it checks and how.
+
+### How the security tests work
+
+- **Config check (static):** reads both nginx files as text and looks for every required setting. If one is missing, the script exits with an error and the pipeline stops. It needs no Docker.
+- **Gateway check (live):** sends real HTTP requests to the running site. The backend and the gateway both send some headers, so the script accepts a header that appears twice as long as every copy has the correct value.
+- **Rate limit:** the gateway allows 15 requests a second on `/api/` with a burst of 30. The test sends 150 requests at once and expects some to be refused and some to be allowed.
+
+### How the end-to-end tests work
+
+The first test uses the real site and whatever is in the database. The other three answer the photo list with three fake published photos, so the slideshow can be tested even when the database is empty (as it is in CI).
+
+## Backend integration test flows (325 tests, counted on 14 November)
 
 Each flow is one file in `essential-butterfly-backend/src/test/java/ca/sheridancollege/shtirthb/integration/`.
 
@@ -133,7 +188,7 @@ Each flow is one file in `essential-butterfly-backend/src/test/java/ca/sheridanc
 | Appointments | `AppointmentsFlowIntegrationTest` | 57 | Weekly availability and open times; client requests a time; admin confirms, declines or cancels with a reason; calendar and invitation email; session feedback; clients see only their own bookings; clients cannot use admin pages |
 | Startup and database | `ApplicationStartupIntegrationTest` and 3 repository test files | 35 | The whole app starts on PostgreSQL; all tables are created; admin account is created from the settings; database rules (for example, two accounts cannot share an email) |
 
-## Frontend tests (854 tests)
+## Frontend tests (905 tests in 64 files; per-file counts below were taken on 14 November)
 
 Each test file sits next to the page or component it tests.
 
@@ -186,7 +241,7 @@ Each test file sits next to the page or component it tests.
 | `src/pages/Intake.test.tsx` | 4 |
 | `src/pages/IntakeErrors.test.tsx` | 8 |
 | `src/pages/Login.test.tsx` | 11 |
-| `src/pages/MemoryWall.test.tsx` | 14 |
+| `src/pages/MemoryWall.test.tsx` | 17 (rewritten for the slideshow) |
 | `src/pages/MyBookings.test.tsx` | 21 |
 | `src/pages/NewsletterUnsubscribe.test.tsx` | 5 |
 | `src/pages/PasswordReset.test.tsx` | 7 |
@@ -410,11 +465,16 @@ No page scrolls sideways on any screen size.
 | If the Resource Library list cannot be loaded, the admin sees an empty list and no error message. The page clears the error right after it is set. | Frontend tests for `AdminResources` (Sprint 2) | Open. To be passed to the developer. The test describes the current behaviour. |
 | If Google cannot be reached at all when a booking is confirmed, the warning says "Google said: null". | Backend tests for `GoogleCalendarService` (Sprint 2) | Open. To be passed to the developer. The booking itself is saved correctly. |
 
+| Both the backend and the gateway send `X-Content-Type-Options` and `X-Frame-Options`, so these two headers appear twice. | Gateway security test (Sprint 4) | Harmless, both copies have the same value. The test accepts it. |
+| An old local database created before the Flyway migrations stops the backend at `V1__add_safe_constraints.sql` (`login_otp_attempts` does not exist). A fresh database works. | Docker run on a local computer (Sprint 4) | Open. Fix on a local computer with `docker compose down -v` (this deletes local data only). To be checked with the backend developer. |
+
 ## Not tested yet
 
-- **End-to-end tests in a real browser** (frontend and backend running together). Our frontend tests use a fake `fetch`, and our backend tests run on their own.
+- **More end-to-end tests.** Sprint 4 added end-to-end tests for the Memory Wall only. Other journeys (signup, booking, admin pages) are covered by integration and component tests, not by a real browser.
 - **Backend coverage report.** It needs the JaCoCo plugin in `pom.xml`, which is a build change for the backend developer.
-- **Automated accessibility scan** (for example axe). The tests check roles and labels, but no scanning tool has been run.
+- **Manual accessibility checks.** The automated scan covers 8 public pages. Keyboard use, a screen reader and colour contrast on gradients still need a manual check, and the signed-in pages (admin and client) are not scanned.
+- **Frontend tests for UC-18 and UC-19** (`AdminCustomers`, `ClientAppointments`, `AccountDisabledDialog`) and endpoint tests for the new UC-18 and UC-19 controllers.
+- **Real storage and database in the live site (UC-14).** Photo upload, restart and photo still shown, on the real database and S3, is checked by hand.
 - **Performance and load testing.**
 - **Other browsers** (Firefox, Safari). The tests run in a fake browser and the manual checks used Chrome.
 - **Real outside services** (Twilio, Gmail, Google Calendar with a real account). This is on purpose, so no real messages are sent and the free limits are kept for the demo.

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiUrl } from "../api/api";
 import "./PhoneVerificationModal.css";
+import { readFriendlyError } from "../api/errors";
 
 interface PhoneVerificationModalProps {
   isOpen: boolean;
@@ -14,21 +15,6 @@ interface PhoneVerificationModalProps {
 }
 
 type VerificationStage = "phone" | "code";
-
-function responseMessage(text: string, fallback: string): string {
-  if (!text) return fallback;
-
-  try {
-    const parsed = JSON.parse(text) as {
-      message?: string;
-      error?: string;
-    };
-
-    return parsed.message || parsed.error || text;
-  } catch {
-    return text;
-  }
-}
 
 export default function PhoneVerificationModal({
   isOpen,
@@ -189,12 +175,10 @@ export default function PhoneVerificationModal({
         }
       );
 
-      const text = await response.text();
-
       if (!response.ok) {
         throw new Error(
-          responseMessage(
-            text,
+          await readFriendlyError(
+            response,
             "Unable to send the verification code."
           )
         );
@@ -261,12 +245,10 @@ export default function PhoneVerificationModal({
         }
       );
 
-      const text = await response.text();
-
       if (!response.ok) {
         throw new Error(
-          responseMessage(
-            text,
+          await readFriendlyError(
+            response,
             "Unable to verify your phone number."
           )
         );
@@ -312,12 +294,10 @@ export default function PhoneVerificationModal({
         }
       );
 
-      const text = await response.text();
-
       if (!response.ok) {
         throw new Error(
-          responseMessage(
-            text,
+          await readFriendlyError(
+            response,
             "Unable to resend the verification code."
           )
         );

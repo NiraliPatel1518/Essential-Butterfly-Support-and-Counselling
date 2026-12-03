@@ -110,6 +110,14 @@ function RouteFocus() {
 
     const mainContent = document.getElementById("main-content");
 
+    const target = hash && document.getElementById(hash.slice(1));
+    if (target) {
+      if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "start" });
+      return;
+    }
+
     mainContent?.focus({ preventScroll: true });
 
     window.scrollTo({

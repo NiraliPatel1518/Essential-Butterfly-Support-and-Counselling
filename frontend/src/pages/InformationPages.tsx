@@ -25,7 +25,7 @@ export function Accessibility() {
       <p>Essential Butterfly aims to meet the Accessibility for Ontarians with Disabilities Act (AODA) requirements and WCAG 2.1 Level AA. The website supports keyboard navigation, screen readers, text enlargement, visible focus indicators, sufficient colour contrast and reduced-motion preferences.</p>
       <h2>Request another format or report a barrier</h2>
       <p>If you have difficulty accessing content or completing a form, contact Casey. Describe the page and the assistance or format you need.</p>
-      <a href="mailto:casey@essentialbutterfly.com?subject=Website%20accessibility%20request">Email an accessibility request</a>
+      <Link to="/contact">Contact us about accessibility</Link>
     </main>
   );
 }

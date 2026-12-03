@@ -1,6 +1,6 @@
 
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiUrl } from "../api/api";
 import { usePublicFeatures } from "../context/PublicFeatureContext";
 import "./Home.css";
@@ -75,11 +75,7 @@ function Home() {
 
           <div className="hero-image-wrapper">
             <div className="hero-image-shape">
-              <img
-                src="/images/essential-butterfly-logo.png"
-                alt="Essential Butterfly Support and Counselling"
-                className="hero-brand-logo"
-              />
+              <HeroButterfly />
             </div>
 
             <div className="hero-gold-line" />
@@ -491,6 +487,79 @@ function HomeTestimonials() {
         </div>
       </div>
     </section>
+  );
+}
+
+/* HERO BUTTERFLY ANIMATION */
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const HERO_BUTTERFLY_LABEL = "Butterfly resting on a snapdragon flower";
+
+function prefersReducedMotion() {
+  return window.matchMedia?.(REDUCED_MOTION)?.matches ?? false;
+}
+
+function HeroButterfly() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
+  const [playing, setPlaying] = useState(true);
+
+  useEffect(() => {
+    const preference = window.matchMedia?.(REDUCED_MOTION);
+    if (!preference) return;
+
+    const update = () => setReducedMotion(preference.matches);
+    preference.addEventListener?.("change", update);
+    return () => preference.removeEventListener?.("change", update);
+  }, []);
+
+  if (reducedMotion) {
+    return (
+      <img
+        src="/images/hero-butterfly-poster.jpg"
+        alt={HERO_BUTTERFLY_LABEL}
+        className="hero-butterfly"
+      />
+    );
+  }
+
+  const togglePlaying = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (playing) {
+      video.pause();
+      setPlaying(false);
+    } else {
+      void video.play()?.catch(() => undefined);
+      setPlaying(true);
+    }
+  };
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        className="hero-butterfly"
+        poster="/images/hero-butterfly-poster.jpg"
+        aria-label={HERO_BUTTERFLY_LABEL}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+      >
+        <source src="/images/hero-butterfly.webm" type="video/webm" />
+        <source src="/images/hero-butterfly.mp4" type="video/mp4" />
+      </video>
+
+      <button
+        type="button"
+        className="hero-butterfly-toggle"
+        onClick={togglePlaying}
+      >
+        {playing ? "Pause animation" : "Play animation"}
+      </button>
+    </>
   );
 }
 

@@ -13,11 +13,12 @@ const SEEN_KEY = "adminSeenClientCancellations";
 
 // Answers the cancellation ids. Everything else gets an empty list.
 function stubCancellations(reply: () => Promise<unknown>) {
-  const fetchMock = vi.fn((url: string) =>
-    /\/api\/admin\/appointments\/client-cancellations$/.test(String(url))
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    void init;
+    return /\/api\/admin\/appointments\/client-cancellations$/.test(String(url))
       ? reply()
-      : jsonResponse([])
-  );
+      : jsonResponse([]);
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

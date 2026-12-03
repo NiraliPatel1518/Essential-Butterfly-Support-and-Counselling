@@ -1,7 +1,18 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiUrl } from "../api/api";
 import { readFriendlyError } from "../api/errors";
+import {
+  MAX_NEWSLETTER_PHOTOS,
+  deleteNewsletter,
+  fetchAdminNewsletterImage,
+  formatNewsletterDate,
+  newsletterPhotoIds,
+  photoMarker,
+  removePhotoMarker,
+  uploadNewsletterPhoto,
+} from "../api/newsletterApi";
+import NewsletterDialog from "../components/NewsletterDialog";
 import "./AdminNewsletter.css";
 
 type Campaign = {
@@ -14,6 +25,7 @@ type Campaign = {
   failedCount?: number;
   createdAt?: string;
   sentAt?: string;
+  publishedAt?: string | null;
 };
 
 type Subscriber = {
@@ -33,6 +45,13 @@ type PreviewResponse = {
   activeRecipientCount: number;
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  SENT: "Published",
+  PARTIAL: "Published · some emails failed",
+  FAILED: "Published · emails failed",
+};
+
 async function readResponse(response: Response) {
   if (!response.ok) {
     throw new Error(await readFriendlyError(response));
@@ -50,6 +69,10 @@ export default function AdminNewsletter() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const headers = {
     Authorization: `Bearer ${localStorage.getItem("adminToken") || ""}`,
@@ -78,6 +101,15 @@ export default function AdminNewsletter() {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  function clearEditor() {
+    setCampaignId(null);
+    setSubject("");
+    setContent("");
+    setPreview(null);
+    setError("");
+    setMessage("");
+  }
 
   async function saveDraft(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,6 +145,56 @@ export default function AdminNewsletter() {
     }
   }
 
+  /*
+   * The photo goes where the cursor is, on a line of its own. It is also a
+   * Memory Wall photo: pending there until it is selected and saved.
+   */
+  async function addPhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    if (newsletterPhotoIds(content).length >= MAX_NEWSLETTER_PHOTOS) {
+      setError(`A newsletter can contain at most ${MAX_NEWSLETTER_PHOTOS} photos.`);
+      return;
+    }
+
+    const textarea = contentRef.current;
+    const start = textarea?.selectionStart ?? content.length;
+    const end = textarea?.selectionEnd ?? content.length;
+
+    setUploading(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const photo = await uploadNewsletterPhoto(file);
+
+      setContent((current) => {
+        const at = Math.min(start, current.length);
+        const until = Math.min(Math.max(end, at), current.length);
+        const before = current.slice(0, at);
+        const after = current.slice(until);
+        const lead = before === "" || before.endsWith("\n") ? "" : "\n";
+        const tail = after === "" || after.startsWith("\n") ? "" : "\n";
+
+        return `${before}${lead}${photoMarker(photo.id)}${tail}${after}`;
+      });
+
+      setMessage(
+        "Photo added to the newsletter. Save the draft to keep it. " +
+          "It is also on Manage Memory Wall, where you can choose to show it publicly."
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Unable to upload the photo."
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function openPreview(id: number) {
     setError("");
     setMessage("");
@@ -133,12 +215,15 @@ export default function AdminNewsletter() {
     }
   }
 
-  async function sendCampaign(id: number) {
-    if (
-      !window.confirm(
-        "Send this newsletter to all active subscribers?"
-      )
-    ) {
+  async function sendCampaign(id: number, recipients?: number) {
+    const question =
+      recipients === 0
+        ? "Nobody is subscribed right now, so no email will be sent. " +
+          "Publish this newsletter on every customer's dashboard?"
+        : "Send this newsletter to all active subscribers and publish it " +
+          "on every customer's dashboard?";
+
+    if (!window.confirm(question)) {
       return;
     }
 
@@ -158,8 +243,16 @@ export default function AdminNewsletter() {
       const data = await readResponse(response) as Campaign;
 
       setMessage(
-        `Send completed. Recipients: ${data.recipientCount ?? 0}; successful: ${data.successCount ?? 0}; failed: ${data.failedCount ?? 0}.`
+        (data.recipientCount ?? 0) === 0
+          ? "Published on the customer dashboard. No emails were sent (no active subscribers)."
+          : `Send completed. Recipients: ${data.recipientCount ?? 0}; successful: ${data.successCount ?? 0}; failed: ${data.failedCount ?? 0}. Also published on the customer dashboard.`
       );
+
+      if (campaignId === id) {
+        setCampaignId(null);
+        setSubject("");
+        setContent("");
+      }
 
       setPreview(null);
       await loadOverview();
@@ -208,16 +301,61 @@ export default function AdminNewsletter() {
     }
   }
 
+  async function removeCampaign(campaign: Campaign) {
+    const question =
+      campaign.status === "DRAFT"
+        ? `Delete the draft "${campaign.subject}"? This cannot be undone.`
+        : `Delete "${campaign.subject}"? It disappears from the customer ` +
+          "dashboard. Emails that were already sent are not affected. " +
+          "This cannot be undone.";
+
+    if (!window.confirm(question)) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await deleteNewsletter(campaign.id);
+
+      if (campaignId === campaign.id) {
+        setCampaignId(null);
+        setSubject("");
+        setContent("");
+      }
+
+      if (preview?.campaign.id === campaign.id) {
+        setPreview(null);
+      }
+
+      setMessage(`"${campaign.subject}" was deleted.`);
+      await loadOverview();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Unable to delete the newsletter."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const campaigns = overview.campaigns ?? [];
   const subscribers = overview.subscribers ?? [];
   const activeCount = overview.activeSubscribers ?? 0;
+  const editorPhotos = newsletterPhotoIds(content);
+  const previewIsDraft = preview?.campaign.status === "DRAFT";
 
   return (
     <section className="admin-newsletter">
       <header>
         <p className="dashboard-eyebrow">EMAIL COMMUNICATION</p>
         <h2>Newsletter management</h2>
-        <p>Create, preview and send newsletters to active subscribers.</p>
+        <p>
+          Create and preview newsletters. Sending emails them to active
+          subscribers and publishes them on every customer's dashboard.
+        </p>
       </header>
 
       <section className="newsletter-admin-count">
@@ -275,30 +413,69 @@ export default function AdminNewsletter() {
 
         <label htmlFor="campaign-content">Newsletter content</label>
 
+        <p className="newsletter-editor-hint" id="campaign-content-hint">
+          To add a photo, click where it should go and choose Add photo. It
+          appears as a line like {photoMarker(12)}. Move that line to move
+          the photo. Photos are optional (at most {MAX_NEWSLETTER_PHOTOS}).
+        </p>
+
         <textarea
           id="campaign-content"
+          ref={contentRef}
           required
-          rows={10}
+          rows={12}
           value={content}
+          aria-describedby="campaign-content-hint"
           onChange={(e) => setContent(e.target.value)}
         />
 
+        <div className="newsletter-photo-tools">
+          <input
+            ref={fileRef}
+            id="newsletter-photo-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="newsletter-photo-input"
+            onChange={(e) => void addPhoto(e)}
+          />
+
+          <button
+            type="button"
+            className="secondary"
+            disabled={uploading || busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            {uploading ? "Uploading photo..." : "Add photo"}
+          </button>
+        </div>
+
+        {editorPhotos.length > 0 && (
+          <ul className="newsletter-editor-photos" aria-label="Photos in this newsletter">
+            {editorPhotos.map((photoId) => (
+              <li key={photoId}>
+                <EditorThumbnail photoId={photoId} />
+                <code>{photoMarker(photoId)}</code>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setContent((current) => removePhotoMarker(current, photoId))}
+                >
+                  Remove from newsletter
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="newsletter-admin-actions">
-          <button type="submit" disabled={busy}>
+          <button type="submit" disabled={busy || uploading}>
             {busy ? "Saving..." : "Save draft"}
           </button>
 
           <button
             type="button"
             className="secondary"
-            onClick={() => {
-              setCampaignId(null);
-              setSubject("");
-              setContent("");
-              setPreview(null);
-              setError("");
-              setMessage("");
-            }}
+            onClick={clearEditor}
           >
             Clear editor
           </button>
@@ -306,33 +483,40 @@ export default function AdminNewsletter() {
       </form>
 
       {preview && (
-        <section className="newsletter-preview">
-          <h3>Newsletter preview</h3>
-
-          <h4>{preview.campaign.subject}</h4>
-
-          <pre>{preview.campaign.content}</pre>
-
-          <p>
-            Active recipients: <strong>{preview.activeRecipientCount}</strong>
-          </p>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void sendCampaign(preview.campaign.id)}
-          >
-            {busy ? "Sending..." : "Confirm and send"}
-          </button>
-
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setPreview(null)}
-          >
-            Close preview
-          </button>
-        </section>
+        <NewsletterDialog
+          subject={preview.campaign.subject}
+          content={preview.campaign.content}
+          publishedAt={preview.campaign.publishedAt ?? preview.campaign.sentAt}
+          loadImage={fetchAdminNewsletterImage}
+          onClose={() => setPreview(null)}
+          eyebrow="Newsletter preview"
+          closeLabel="Close preview"
+          note={
+            previewIsDraft ? (
+              <p>
+                Active recipients: <strong>{preview.activeRecipientCount}</strong>
+                {preview.activeRecipientCount === 0 &&
+                  " (no email will be sent; it is still published on the customer dashboard)"}
+              </p>
+            ) : undefined
+          }
+          actions={
+            previewIsDraft ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void sendCampaign(
+                    preview.campaign.id,
+                    preview.activeRecipientCount
+                  )
+                }
+              >
+                {busy ? "Sending..." : "Confirm and send"}
+              </button>
+            ) : undefined
+          }
+        />
       )}
 
       <section className="newsletter-campaigns">
@@ -341,70 +525,132 @@ export default function AdminNewsletter() {
         {campaigns.length === 0 ? (
           <p>No campaigns are available yet.</p>
         ) : (
-          campaigns.map((campaign) => (
-            <article
-              className="newsletter-campaign"
-              key={campaign.id}
-            >
-              <div>
-                <h4>{campaign.subject}</h4>
+          campaigns.map((campaign) => {
+            const isDraft = campaign.status === "DRAFT";
+            const published = formatNewsletterDate(
+              campaign.publishedAt ?? campaign.sentAt
+            );
 
-                <p>Status: {campaign.status}</p>
+            return (
+              <article
+                className="newsletter-campaign"
+                key={campaign.id}
+              >
+                <div>
+                  <h4>{campaign.subject}</h4>
 
-                <p>
-                  Recipients: {campaign.recipientCount ?? 0} ·
-                  Sent: {campaign.successCount ?? 0} ·
-                  Failed: {campaign.failedCount ?? 0}
-                </p>
-              </div>
+                  <p className="newsletter-campaign-date">
+                    {isDraft
+                      ? "Draft · not published yet"
+                      : `Published ${published}`}
+                  </p>
 
-              <div className="newsletter-admin-actions">
-                <button
-                  type="button"
-                  onClick={() => void openPreview(campaign.id)}
-                >
-                  Preview
-                </button>
+                  <p>Status: {STATUS_LABELS[campaign.status] ?? campaign.status}</p>
 
-                {campaign.status === "DRAFT" && (
+                  {!isDraft && (
+                    <p>
+                      Recipients: {campaign.recipientCount ?? 0} ·
+                      Sent: {campaign.successCount ?? 0} ·
+                      Failed: {campaign.failedCount ?? 0}
+                    </p>
+                  )}
+                </div>
+
+                <div className="newsletter-admin-actions">
                   <button
                     type="button"
-                    onClick={() => {
-                      setCampaignId(campaign.id);
-                      setSubject(campaign.subject);
-                      setContent(campaign.content);
-                      setPreview(null);
-                    }}
+                    onClick={() => void openPreview(campaign.id)}
                   >
-                    Edit draft
+                    Preview
                   </button>
-                )}
 
-                {campaign.status === "DRAFT" && (
+                  {isDraft && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCampaignId(campaign.id);
+                        setSubject(campaign.subject);
+                        setContent(campaign.content);
+                        setPreview(null);
+                      }}
+                    >
+                      Edit draft
+                    </button>
+                  )}
+
+                  {isDraft && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void sendCampaign(campaign.id, activeCount)}
+                    >
+                      Send
+                    </button>
+                  )}
+
+                  {(campaign.failedCount ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => void retryFailed(campaign.id)}
+                    >
+                      Retry failed
+                    </button>
+                  )}
+
                   <button
                     type="button"
+                    className="danger"
                     disabled={busy}
-                    onClick={() => void sendCampaign(campaign.id)}
+                    onClick={() => void removeCampaign(campaign)}
                   >
-                    Send
+                    Delete
                   </button>
-                )}
-
-                {(campaign.failedCount ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => void retryFailed(campaign.id)}
-                  >
-                    Retry failed
-                  </button>
-                )}
-              </div>
-            </article>
-          ))
+                </div>
+              </article>
+            );
+          })
         )}
       </section>
     </section>
+  );
+}
+
+// A small picture of a photo placed in the draft being edited.
+function EditorThumbnail({ photoId }: { photoId: number }) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let address: string | null = null;
+
+    fetchAdminNewsletterImage(photoId)
+      .then((url) => {
+        address = url;
+
+        if (active) {
+          setSrc(url);
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      })
+      .catch(() => {
+        if (active) setSrc(null);
+      });
+
+    return () => {
+      active = false;
+
+      if (address) {
+        URL.revokeObjectURL(address);
+      }
+    };
+  }, [photoId]);
+
+  return src ? (
+    <img src={src} alt="" className="newsletter-editor-thumb" />
+  ) : (
+    <span className="newsletter-editor-thumb" aria-hidden="true" />
   );
 }

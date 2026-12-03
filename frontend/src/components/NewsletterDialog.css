@@ -1,0 +1,141 @@
+/* Newsletter popup (customer dashboard and the administrator's preview) */
+.newsletter-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, calc(100% - 2rem));
+  max-height: min(88vh, 900px);
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  color: #352047;
+  box-shadow: 0 12px 40px rgba(53, 32, 71, 0.25);
+  overflow: hidden;
+}
+
+.newsletter-dialog:not([open]) {
+  display: none;
+}
+
+.newsletter-dialog::backdrop {
+  background: rgba(30, 20, 40, 0.55);
+}
+
+.newsletter-dialog-header {
+  padding: 1.25rem 1.5rem 0.75rem;
+  border-bottom: 1px solid #eee4f5;
+}
+
+.newsletter-dialog-eyebrow {
+  margin: 0 0 0.25rem;
+  color: #68458a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.newsletter-dialog-date {
+  margin: 0 0 0.35rem;
+  color: #6b5a7a;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.newsletter-dialog-header h2 {
+  margin: 0;
+  color: #51247b;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* the long part scrolls; the title and Close stay in view */
+.newsletter-dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.newsletter-dialog-scroll:focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: -3px;
+}
+
+.newsletter-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.newsletter-body-text {
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.newsletter-photo {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f6f0fb;
+}
+
+.newsletter-photo-loading {
+  height: 220px;
+  border-radius: 10px;
+  background: #f3ecf9;
+}
+
+.newsletter-photo-missing {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #f6f0fb;
+  color: #6b5a7a;
+  font-size: 0.9rem;
+}
+
+.newsletter-dialog-note {
+  padding: 0.5rem 1.5rem 0;
+  font-size: 0.9rem;
+}
+
+.newsletter-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.9rem 1.5rem 1.25rem;
+  border-top: 1px solid #eee4f5;
+}
+
+.newsletter-dialog-actions button {
+  min-height: 44px;
+  padding: 0.55rem 1.25rem;
+  border: none;
+  border-radius: 999px;
+  background: #51247b;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.newsletter-dialog-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.newsletter-dialog-actions .newsletter-dialog-close {
+  background: #eee8f2;
+  color: #382b43;
+}
+
+.newsletter-dialog-actions button:focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: 2px;
+}

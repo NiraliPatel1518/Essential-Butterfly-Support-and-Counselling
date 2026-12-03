@@ -292,6 +292,17 @@ public class MemoryWallService {
         MemoryWallPhoto photo = find(id);
         String key = photo.getStorageKey();
 
+        // A photo placed in a newsletter stays until that newsletter is deleted.
+        List<String> newsletters = photos.findNewsletterSubjectsUsing(
+                NewsletterContent.marker(photo.getId()));
+
+        if (!newsletters.isEmpty()) {
+            throw new AppExceptions.BusinessRuleException(
+                    "This photo is used in the newsletter \""
+                    + newsletters.get(0)
+                    + "\". Delete that newsletter first, then delete the photo.");
+        }
+
         auditTrail.actAs(adminEmail);
 
         photos.delete(photo);

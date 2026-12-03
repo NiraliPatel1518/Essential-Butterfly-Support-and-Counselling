@@ -2,12 +2,16 @@
 package ca.sheridancollege.shtirthb.service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+import org.springframework.core.io.ByteArrayResource;
 
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import ca.sheridancollege.shtirthb.config.AppProperties;
+import ca.sheridancollege.shtirthb.dto.MemoryWallImage;
 import ca.sheridancollege.shtirthb.model.NewsletterCampaign;
 import ca.sheridancollege.shtirthb.model.NewsletterSubscriber;
 
@@ -31,6 +35,19 @@ public class NewsletterMailService {
             NewsletterCampaign campaign,
             NewsletterSubscriber subscriber) {
 
+        send(campaign, subscriber, Map.of());
+    }
+
+    /*
+     * photos: the pictures the newsletter places, by Memory Wall photo id.
+     * They travel inside the email (inline attachments), so a copy that was
+     * emailed keeps its photos even if the newsletter is deleted later.
+     */
+    public void send(
+            NewsletterCampaign campaign,
+            NewsletterSubscriber subscriber,
+            Map<Long, MemoryWallImage> photos) {
+
         if (fromAddress == null || fromAddress.isBlank()) {
             throw new IllegalStateException(
                     "Gmail is not configured. Set GMAIL_USERNAME."
@@ -47,8 +64,9 @@ public class NewsletterMailService {
                 + "/newsletter/unsubscribe?token="
                 + subscriber.getUnsubscribeToken();
 
-        String safeContent = escapeHtml(campaign.getContent())
-                .replace("\n", "<br>");
+        String safeContent = NewsletterContent.toHtml(
+                campaign.getContent(),
+                id -> photos.containsKey(id) ? "cid:" + contentId(id) : null);
 
         String html = """
                 <!doctype html>
@@ -88,9 +106,23 @@ public class NewsletterMailService {
             helper.setSubject(campaign.getSubject());
 
             helper.setText(
-                    campaign.getContent() + "\n\nUnsubscribe: " + unsubscribeUrl,
+                    NewsletterContent.toPlainText(campaign.getContent())
+                            + "\n\nUnsubscribe: " + unsubscribeUrl,
                     html
             );
+
+            // Inline pictures must be added after the text.
+            for (Long id : NewsletterContent.photoIds(campaign.getContent())) {
+
+                MemoryWallImage photo = photos.get(id);
+
+                if (photo != null) {
+                    helper.addInline(
+                            contentId(id),
+                            new ByteArrayResource(photo.content()),
+                            photo.contentType());
+                }
+            }
 
             mailSender.send(message);
 
@@ -100,6 +132,10 @@ public class NewsletterMailService {
                     ex
             );
         }
+    }
+
+    private static String contentId(Long photoId) {
+        return "newsletter-photo-" + photoId;
     }
 
     private String escapeHtml(String value) {

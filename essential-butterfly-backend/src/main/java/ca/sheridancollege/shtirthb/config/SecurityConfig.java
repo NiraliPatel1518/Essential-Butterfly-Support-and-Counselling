@@ -170,6 +170,11 @@ public class SecurityConfig {
                 .requestMatchers("/api/appointments/**")
                     .hasRole("CLIENT")
 
+                // Published newsletters on the customer dashboard: every
+                // signed-in client, subscribed or not
+                .requestMatchers("/api/newsletters/**")
+                    .hasRole("CLIENT")
+
                 // Public testimonials
                 .requestMatchers(
                     HttpMethod.GET,

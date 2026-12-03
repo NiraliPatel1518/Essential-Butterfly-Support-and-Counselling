@@ -123,3 +123,127 @@
     flex-direction: column;
   }
 }
+/* ------------------------------------------------------------------
+   Newsletters on the customer dashboard: photos, dates and delete
+   ------------------------------------------------------------------ */
+
+/* Text in this tab had no colour of its own and showed white on white. */
+.admin-newsletter header p,
+.newsletter-campaign p,
+.newsletter-admin-count span {
+  color: #4d4160;
+}
+
+.admin-newsletter header .dashboard-eyebrow {
+  color: #68458a;
+}
+
+.newsletter-editor-hint {
+  margin: 0;
+  color: #5d536b;
+  font-size: 0.9rem;
+}
+
+.newsletter-photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* the real file input is hidden; the "Add photo" button opens it */
+.newsletter-photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.newsletter-photo-tools button,
+.newsletter-editor-photos button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 7px;
+  background: #eee8f2;
+  color: #382b43;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.newsletter-photo-tools button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.newsletter-editor-photos {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.newsletter-editor-photos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid #ece3f2;
+  border-radius: 10px;
+}
+
+.newsletter-editor-photos code {
+  color: #4d4160;
+  font-size: 0.85rem;
+}
+
+.newsletter-editor-thumb {
+  display: inline-block;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: #f3ecf9;
+  object-fit: cover;
+}
+
+.newsletter-campaign {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.newsletter-campaign h4 {
+  margin: 0 0 0.25rem;
+  color: #382b43;
+}
+
+.newsletter-campaign p {
+  margin: 0.2rem 0;
+}
+
+.newsletter-campaign .newsletter-campaign-date {
+  color: #68458a;
+  font-weight: 600;
+}
+
+.newsletter-admin-actions button.danger {
+  background: #ffffff;
+  border: 1px solid #b3261e;
+  color: #b3261e;
+}
+
+.newsletter-admin-actions button.danger:hover:not(:disabled) {
+  background: #fdecea;
+}
+
+.newsletter-admin-actions button:focus-visible,
+.newsletter-photo-tools button:focus-visible,
+.newsletter-editor-photos button:focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: 2px;
+}

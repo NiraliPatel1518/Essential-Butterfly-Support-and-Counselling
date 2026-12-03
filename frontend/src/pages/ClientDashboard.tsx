@@ -5,6 +5,7 @@ import { apiUrl } from "../api/api";
 import { networkErrorMessage, readFriendlyError } from "../api/errors";
 import "./ClientDashboard.css";
 import ClientTestimonials from "./ClientTestimonials";
+import ClientNewsletters from "./ClientNewsletters";
 import PhoneVerificationModal from "../components/PhoneVerificationModal";
 
 type IntakeStatus = {
@@ -1129,7 +1130,7 @@ function ClientDashboard() {
                     <h2>Newsletter</h2>
 
                     <p>
-                      Stay in the loop with updates, resources and helpful tips.
+                      Every newsletter from Essential Butterfly, newest first.
                     </p>
                   </div>
 
@@ -1137,20 +1138,7 @@ function ClientDashboard() {
 
               </div>
 
-              <div className="client-coming-soon client-newsletter-state">
-
-                <span aria-hidden="true">♡</span>
-
-                <div>
-                  <strong>Stay connected</strong>
-
-                  <p>
-                    Newsletter subscription management will appear here once
-                    it is available.
-                  </p>
-                </div>
-
-              </div>
+              <ClientNewsletters />
 
             </section>
 

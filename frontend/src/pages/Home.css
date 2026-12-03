@@ -574,11 +574,59 @@
 
 }
 
-.hero-image-shape .hero-brand-logo {
+/* Hero butterfly animation + colours taken from the butterfly.
+   Scoped to the hero only, so --gold stays the same everywhere else. */
+.hero-section {
+  --hero-accent: #e8955a; /* apricot from the wings: decorative lines only, never text */
+  --hero-sage: #5c7a4c;   /* sage from the stem: 4.6:1 on the hero background */
+}
+
+.hero-section .section-label i,
+.hero-section .hero-gold-line {
+  background: var(--hero-accent);
+}
+
+.hero-section .hero-feature-icon {
+  color: var(--hero-sage);
+}
+
+.hero-image-shape .hero-butterfly {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
   object-fit: contain;
   object-position: center;
-  padding: clamp(24px, 5vw, 64px);
+  padding: clamp(12px, 3vw, 40px);
+  background: transparent;
+  /* the video's near-white background blends into the lavender shape */
+  mix-blend-mode: multiply;
+}
+
+.hero-butterfly-toggle {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+
+  padding: 6px 12px;
+
+  border: 1px solid #d8c6ea;
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--purple-dark);
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.hero-butterfly-toggle:hover {
   background: #ffffff;
+  border-color: var(--purple);
 }
 
 

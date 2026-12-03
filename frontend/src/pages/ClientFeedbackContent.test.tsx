@@ -68,12 +68,12 @@ describe("Contact page details", () => {
 });
 
 describe("Home page", () => {
-  it("shows the brand logo and Casey's photo with alternative text", () => {
+  it("shows the hero butterfly animation and Casey's photo with alternative text", () => {
     renderPage(<Home />);
 
     expect(
-      screen.getByAltText("Essential Butterfly Support and Counselling")
-    ).toHaveAttribute("src", "/images/essential-butterfly-logo.png");
+      screen.getByLabelText("Butterfly resting on a snapdragon flower")
+    ).toHaveAttribute("poster", "/images/hero-butterfly-poster.jpg");
     expect(
       screen.getByAltText(
         "Casey, founder of Essential Butterfly Support and Counselling"

@@ -86,12 +86,17 @@ button:disabled,
 
 [role="alert"], [role="status"] { overflow-wrap: anywhere; }
 
+/* Supporting text on light backgrounds: dark purple-grey (about 9:1 on white). */
 .dashboard-description,
 .dashboard-section p,
 .feature-description,
 .intake-guidance-card p,
 .intake-privacy-note,
-.contact-intro-text,
+.contact-intro-text {
+  color: #51445f;
+}
+
+/* The footer is dark, so only its brand text is white. */
 .site-footer .footer-brand > p {
   color: #ffffff;
 }

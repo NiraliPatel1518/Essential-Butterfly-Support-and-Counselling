@@ -77,7 +77,7 @@ const navigationItems: {
   { id: "bookings", label: "My Bookings", icon: "▦" },
   { id: "testimonials", label: "My Testimonials", icon: "❝" },
   { id: "newsletter", label: "Newsletter", icon: "✉" },
-  { id: "account", label: "Account Settings", icon: "⚙" },
+  
 ];
 
 function ClientDashboard() {

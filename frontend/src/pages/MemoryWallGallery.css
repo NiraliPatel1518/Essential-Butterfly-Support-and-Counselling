@@ -1,0 +1,172 @@
+/* Gallery thumbnails */
+.mw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mw-tile {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  text-align: start;
+  color: #342246;
+  background: #fff;
+  border: 1px solid #a995b5;
+  border-radius: 0.85rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mw-tile:hover {
+  border-color: #542c69;
+}
+
+.mw-tile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.8rem 0.8rem 0 0;
+}
+
+.mw-tile span {
+  display: block;
+  padding: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+/* Enlarged slideshow. The native dialog stays hidden until opened. */
+dialog.mw-viewer {
+  box-sizing: border-box;
+  width: min(56rem, 94vw);
+  max-height: 92vh;
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(0.8rem, 2vw, 1.5rem);
+  overflow: auto;
+  color: #342246;
+  background: #fff;
+  border: 1px solid #796487;
+  border-radius: 1rem;
+}
+
+.mw-viewer::backdrop {
+  background: rgb(25 16 34 / 82%);
+}
+
+.mw-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mw-toolbar h2 {
+  margin: 0 auto 0 0;
+  font-size: clamp(1.2rem, 3vw, 1.6rem);
+}
+
+.mw-toolbar button,
+.mw-stage button {
+  box-sizing: border-box;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mw-toolbar .mw-close {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  color: #492956;
+  background: #fff;
+  border: 1px solid #927b9e;
+  border-radius: 0.55rem;
+}
+
+/* The circle looks small, but the clickable area stays 44 × 44px. */
+.mw-toolbar .mw-play-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 7px solid transparent;
+  border-radius: 50%;
+  background: #49305c;
+  background-clip: padding-box;
+  color: #fff;
+}
+
+.mw-toolbar .mw-play-toggle:hover {
+  background-color: #342042;
+}
+
+.mw-figure {
+  margin: 0.8rem 0 0;
+}
+
+.mw-stage {
+  position: relative;
+  background: #f6f2f7;
+  border-radius: 0.75rem;
+}
+
+.mw-stage img {
+  display: block;
+  width: 100%;
+  height: clamp(10rem, 52vh, 32rem);
+  object-fit: contain;
+}
+
+/* Side arrows are only rendered inside the open slideshow. */
+.mw-stage .mw-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  color: #fff;
+  background: #492956;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.mw-arrow span {
+  font: 2.1rem/1 Arial, sans-serif;
+}
+
+.mw-arrow-left {
+  left: 0.4rem;
+}
+
+.mw-arrow-right {
+  right: 0.4rem;
+}
+
+.mw-figure figcaption {
+  margin-top: 0.8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mw-photo-details {
+  display: block;
+  margin-top: 0.2rem;
+  color: #584b61;
+}
+
+.wall-page .mw-tile:focus-visible,
+.wall-page .mw-viewer button:focus-visible {
+  outline: 3px solid #1255af;
+  outline-offset: 2px;
+}

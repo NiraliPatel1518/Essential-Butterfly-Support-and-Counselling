@@ -76,8 +76,6 @@ const navigationItems: {
   { id: "requests", label: "My Requests", icon: "▤" },
   { id: "bookings", label: "My Bookings", icon: "▦" },
   { id: "testimonials", label: "My Testimonials", icon: "❝" },
-  { id: "resources", label: "Saved Resources", icon: "▱" },
-  { id: "updates", label: "Updates", icon: "♧" },
   { id: "newsletter", label: "Newsletter", icon: "✉" },
   { id: "account", label: "Account Settings", icon: "⚙" },
 ];
@@ -562,17 +560,7 @@ function ClientDashboard() {
 
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-
-                  setAccountMenuOpen(false);
-                  selectSection("account");
-
-                }}
-              >
-                Account Settings
-              </button>
+              
 
               <button
                 type="button"
@@ -781,11 +769,7 @@ function ClientDashboard() {
 
             </button>
 
-            <button
-              type="button"
-              className="client-quick-card client-quick-disabled"
-              onClick={() => selectSection("resources")}
-            >
+          <Link to="/resources" className="client-quick-card">
 
               <span
                 className="client-quick-icon"
@@ -806,13 +790,9 @@ function ClientDashboard() {
                 →
               </span>
 
-            </button>
+            </Link>
 
-            <button
-              type="button"
-              className="client-quick-card client-quick-disabled"
-              onClick={() => selectSection("updates")}
-            >
+            <Link to="/updates" className="client-quick-card">
 
               <span
                 className="client-quick-icon"
@@ -833,7 +813,7 @@ function ClientDashboard() {
                 →
               </span>
 
-            </button>
+            </Link>
 
           </section>
 
@@ -1144,81 +1124,7 @@ function ClientDashboard() {
 
           </div>
 
-          <div className="client-secondary-grid">
-
-            <section
-              id="client-resources"
-              className="client-panel client-small-panel"
-            >
-
-              <span
-                className="client-panel-icon"
-                aria-hidden="true"
-              >
-                ▱
-              </span>
-
-              <div>
-                <h2>Saved Resources</h2>
-
-                <p>
-                  Helpful guides and resources will be available here.
-                </p>
-              </div>
-
-            </section>
-
-            <section
-              id="client-updates"
-              className="client-panel client-small-panel"
-            >
-
-              <span
-                className="client-panel-icon"
-                aria-hidden="true"
-              >
-                ♧
-              </span>
-
-              <div>
-                <h2>Latest Updates</h2>
-
-                <p>
-                  News and announcements from Essential Butterfly will appear
-                  here.
-                </p>
-              </div>
-
-            </section>
-
-            <section
-              id="client-account"
-              className="client-panel client-small-panel"
-            >
-
-              <span
-                className="client-panel-icon"
-                aria-hidden="true"
-              >
-                ⚙
-              </span>
-
-              <div>
-                <h2>Account Settings</h2>
-
-                <p>
-                  Need to update your account? Contact the counselling team.
-                </p>
-
-                <Link to="/contact">
-                  Get in touch →
-                </Link>
-
-              </div>
-
-            </section>
-
-          </div>
+          
 
           <footer className="client-portal-footer">
 

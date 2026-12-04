@@ -13,6 +13,7 @@ import {
   formatRange,
 } from "../utils/appointmentFormat";
 import "./ClientAppointments.css";
+import "./MyBookingsDesign.css";
 
 const REASON_MAX = 500;
 
@@ -221,19 +222,58 @@ function MyBookings() {
           <Link to="/client-dashboard">← Back to my dashboard</Link>
         </p>
 
-        <h1>My Bookings</h1>
+        <header className="mb-banner">
+  <div className="mb-intro">
+    <span className="mb-kicker">Client portal</span>
+    <h1>My Bookings</h1>
+    <p>
+      Check your appointment requests, find your meeting links,
+      and read feedback from Casey.
+    </p>
 
-        <p>
-          Your appointment requests, their status, meeting links and feedback.
-        </p>
+    {isEnabled("APPOINTMENTS") && (
+      <Link to="/appointments" className="client-bookings-link mb-action">
+        View available appointments <span aria-hidden="true">→</span>
+      </Link>
+    )}
+  </div>
 
-        {isEnabled("APPOINTMENTS") && (
-          <p>
-            <Link to="/appointments" className="client-bookings-link">
-              View available appointments →
-            </Link>
-          </p>
-        )}
+  <svg
+    className="mb-art"
+    viewBox="0 0 240 168"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <ellipse cx="120" cy="85" rx="103" ry="74" fill="#e6d9ef" />
+
+    <g transform="rotate(-6 120 84)">
+      <rect
+        x="48" y="32" width="140" height="112" rx="12"
+        fill="#fff" stroke="#624474" strokeWidth="3"
+      />
+      <path d="M50 64h136" stroke="#624474" strokeWidth="3" />
+      <path
+        d="M80 22v23m75-23v23"
+        stroke="#624474" strokeWidth="8" strokeLinecap="round"
+      />
+      {[76, 106, 136].map((x) =>
+        [80, 103].map((y) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x} y={y} width="15" height="11" rx="3"
+            fill="#d9c8e4"
+          />
+        ))
+      )}
+    </g>
+
+    <circle cx="183" cy="120" r="27" fill="#456659" />
+    <path
+      d="M183 104v16l11 6"
+      stroke="white" strokeWidth="4" strokeLinecap="round" fill="none"
+    />
+  </svg>
+</header>
 
         <div aria-live="polite">
           {cancelledNotice && (
@@ -256,7 +296,10 @@ function MyBookings() {
         )}
 
         {!loading && !error && items.length === 0 && (
-          <p>You have no bookings yet.</p>
+          <section className="mb-empty" aria-labelledby="mb-empty-title">
+  <h2 id="mb-empty-title">You have no bookings yet.</h2>
+  <p>Once you request an appointment, you can follow its progress here.</p>
+</section>
         )}
 
         <ul className="client-bookings-list">

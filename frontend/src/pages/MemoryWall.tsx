@@ -1,43 +1,44 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchWall, publicImageUrl } from "../api/memoryWallApi";
-import type { WallMonth } from "../api/memoryWallApi";
+import type { PublicPhoto, WallMonth } from "../api/memoryWallApi";
 import "./MemoryWall.css";
+import "./MemoryWallGallery.css";
 
 const SLIDE_DURATION_MS = 7000;
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-function prefersReducedMotion() {
-  return window.matchMedia?.(REDUCED_MOTION)?.matches ?? false;
+function photoLabel(photo: PublicPhoto, position: number): string {
+  if ("title" in photo && typeof photo.title === "string" && photo.title.trim()) {
+    return photo.title.trim();
+  }
+
+  return photo.altText?.trim() || `Community memory ${position + 1}`;
 }
 
 export default function MemoryWall() {
   const [months, setMonths] = useState<WallMonth[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(() => !prefersReducedMotion());
-  const [hovered, setHovered] = useState(false);
+  // A null index means the gallery is visible and the slideshow is closed.
+  const [index, setIndex] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
   const [pageVisible, setPageVisible] = useState(() => !document.hidden);
-  const [announcement, setAnnouncement] = useState("");
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(false);
 
     fetchWall()
-      .then((result) => {
+      .then((data) => {
         if (!active) return;
-        setMonths(result);
-        setIndex(0);
+        setMonths(data);
+        setStatus("ready");
       })
       .catch(() => {
-        if (active) setError(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setStatus("error");
       });
 
     return () => {
@@ -45,163 +46,227 @@ export default function MemoryWall() {
     };
   }, [attempt]);
 
-  useEffect(() => {
-    const preference = window.matchMedia?.(REDUCED_MOTION);
+  // Preserve the order supplied by the public Memory Wall API.
+  const photos = months.flatMap((month) => month.photos);
+  const count = photos.length;
+  const current = index === null ? undefined : photos[index];
+  const viewerOpen = current !== undefined;
 
-    function updateMotionPreference() {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    if (viewerOpen && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [viewerOpen]);
+
+  useEffect(() => {
+    const preference = window.matchMedia?.(REDUCED_MOTION_QUERY);
+
+    function onMotionChange() {
       if (preference?.matches) setPlaying(false);
     }
 
-    function updateVisibility() {
+    function onVisibilityChange() {
       setPageVisible(!document.hidden);
     }
 
-    preference?.addEventListener?.("change", updateMotionPreference);
-    document.addEventListener("visibilitychange", updateVisibility);
+    preference?.addEventListener?.("change", onMotionChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      preference?.removeEventListener?.("change", updateMotionPreference);
-      document.removeEventListener("visibilitychange", updateVisibility);
+      preference?.removeEventListener?.("change", onMotionChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
-  // Only use photos returned by the public Memory Wall API.
-  const photos = months.flatMap((month) => month.photos);
-  const count = photos.length;
-  const current = photos[index];
-  const rotating = count > 1 && playing && !hovered && pageVisible;
-
+  // Restart the countdown whenever the photo changes, including by an arrow.
   useEffect(() => {
-    if (!rotating) return;
+    if (index === null || !playing || !pageVisible || count < 2) return;
 
-    const timer = window.setInterval(() => {
-      setIndex((previous) => (previous + 1) % count);
+    const timer = window.setTimeout(() => {
+      setIndex((previous) =>
+        previous === null ? null : (previous + 1) % count
+      );
     }, SLIDE_DURATION_MS);
 
-    return () => window.clearInterval(timer);
-  }, [rotating, count]);
+    return () => window.clearTimeout(timer);
+  }, [index, playing, pageVisible, count]);
 
-  function photoTitle(photo: (typeof photos)[number], position: number) {
-    if ("title" in photo && typeof photo.title === "string" && photo.title.trim()) {
-      return photo.title.trim();
-    }
-    return photo.altText?.trim() || `Community memory ${position + 1}`;
+  function openPhoto(position: number, button: HTMLButtonElement) {
+    openerRef.current = button;
+    const reducedMotion =
+      window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches ?? false;
+
+    setIndex(position);
+    setPlaying(count > 1 && !reducedMotion);
   }
 
-  function choosePhoto(position: number) {
-    setPlaying(false);
-    setIndex(position);
-    setAnnouncement(
-      `Photo ${position + 1} of ${count}: ${photoTitle(photos[position], position)}`
+  function movePhoto(direction: number) {
+    if (count < 2) return;
+
+    // Navigation changes only the photo, never the user's playback choice.
+    setIndex((previous) =>
+      previous === null ? null : (previous + direction + count) % count
     );
   }
 
+  function afterClose() {
+    setPlaying(false);
+    setIndex(null);
+    openerRef.current?.focus();
+  }
+
   return (
-    <main className={`wall-page${current ? " wall-page--has-photos" : ""}`}>
+    <main className={`wall-page${count ? " wall-page--has-photos" : ""}`}>
       <header className="wall-header">
         <p className="wall-eyebrow">Essential Butterfly</p>
         <h1>Memory Wall</h1>
         <p className="wall-intro">Moments shared by our families and community.</p>
       </header>
 
-      {loading ? (
-        <p className="wall-message" role="status">Loading memories…</p>
-      ) : error ? (
+      {status === "loading" ? (
+        <p className="wall-message" role="status">
+          Loading memories…
+        </p>
+      ) : status === "error" ? (
         <div className="wall-message">
           <p role="alert">We couldn’t load the photos right now.</p>
           <button
             type="button"
             className="wall-retry"
-            onClick={() => setAttempt((value) => value + 1)}
+            onClick={() => {
+              setStatus("loading");
+              setAttempt((value) => value + 1);
+            }}
           >
             Try again
           </button>
         </div>
-      ) : !current ? (
+      ) : count === 0 ? (
         <p className="wall-message">
           No photos have been published yet. Please check back soon.
         </p>
       ) : (
-        <section
-          className="memory-feature"
-          aria-label="Community memories"
-          aria-roledescription="carousel"
-          onPointerEnter={(event) => {
-            if (event.pointerType === "mouse") setHovered(true);
-          }}
-          onPointerLeave={() => setHovered(false)}
-          onFocusCapture={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              event.target.matches(":focus-visible")
-            ) {
-              setPlaying(false);
-            }
-          }}
-        >
-          <figure className="memory-feature-card">
-            <div className="memory-feature-stage">
-              <img
-                key={current.id}
-                className="memory-feature-photo"
-                src={publicImageUrl(current.id)}
-                alt={current.altText || ""}
-              />
-            </div>
+        <section aria-label="Community memories">
+          <p>Select a photo to open the slideshow.</p>
 
-            <figcaption className="memory-feature-caption">
-              <p className="memory-feature-kicker">
-                Community memory · {index + 1} of {count}
-              </p>
-              <h2>{photoTitle(current, index)}</h2>
-              {current.uploadedOn && (
-                <p className="memory-feature-date">Uploaded {current.uploadedOn}</p>
-              )}
-            </figcaption>
-          </figure>
-
-          {count > 1 && (
-            <div className="memory-feature-toolbar">
-              <button
-                type="button"
-                className="memory-feature-play"
-                aria-label={playing ? "Pause slideshow" : "Play slideshow"}
-                title={playing ? "Pause slideshow" : "Play slideshow"}
-                onClick={() => setPlaying((value) => !value)}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
-                  <path d={playing ? "M3 2h4v12H3zm6 0h4v12H9z" : "M4 2v12l9-6z"} />
-                </svg>
-                {playing ? "Pause slideshow" : "Play slideshow"}
-              </button>
-
-              <div
-                className="memory-feature-dots"
-                role="group"
-                aria-label="Choose a photo"
-              >
-                {photos.map((photo, position) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    className="memory-feature-dot"
-                    aria-label={`Show photo ${position + 1}: ${photoTitle(photo, position)}`}
-                    aria-current={position === index ? "true" : undefined}
-                    onClick={() => choosePhoto(position)}
-                  >
-                    <span aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Announce a visitor's selection, not every automatic change. */}
-          <span className="wall-sr-only" role="status" aria-atomic="true">
-            {announcement}
-          </span>
+          <ul className="mw-grid">
+            {photos.map((photo, position) => (
+              <li key={photo.id}>
+                <button
+                  type="button"
+                  className="mw-tile"
+                  aria-haspopup="dialog"
+                  onClick={(event) => openPhoto(position, event.currentTarget)}
+                >
+                  <img src={publicImageUrl(photo.id)} alt="" loading="lazy" />
+                  <span>{photoLabel(photo, position)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+
+      <dialog
+        ref={dialogRef}
+        className="mw-viewer"
+        aria-labelledby="mw-slideshow-heading"
+        onClose={afterClose}
+        onKeyDown={(event) => {
+          if (
+            count < 2 ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+          ) {
+            return;
+          }
+
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            movePhoto(event.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
+      >
+        {current && index !== null && (
+          <>
+            <div className="mw-toolbar">
+              <h2 id="mw-slideshow-heading">Memory slideshow</h2>
+
+              {count > 1 && (
+                <button
+                  type="button"
+                  className="mw-play-toggle"
+                  aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+                  title={playing ? "Pause slideshow" : "Play slideshow"}
+                  onClick={() => setPlaying((value) => !value)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    {playing ? (
+                      <path d="M6 4h4v16H6zm8 0h4v16h-4z" />
+                    ) : (
+                      <path d="M7 4v16l13-8z" />
+                    )}
+                  </svg>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="mw-close"
+                onClick={() => dialogRef.current?.close()}
+              >
+                Close
+              </button>
+            </div>
+
+            <figure className="mw-figure">
+              <div className="mw-stage">
+                <img src={publicImageUrl(current.id)} alt={current.altText} />
+
+                {count > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="mw-arrow mw-arrow-left"
+                      aria-label="Previous photo"
+                      onClick={() => movePhoto(-1)}
+                    >
+                      <span aria-hidden="true">‹</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="mw-arrow mw-arrow-right"
+                      aria-label="Next photo"
+                      onClick={() => movePhoto(1)}
+                    >
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <figcaption aria-live={playing ? "off" : "polite"} aria-atomic="true">
+                <strong>{photoLabel(current, index)}</strong>
+                <span className="mw-photo-details">
+                  Photo {index + 1} of {count} · Uploaded {current.uploadedOn}
+                </span>
+              </figcaption>
+            </figure>
+          </>
+        )}
+      </dialog>
     </main>
   );
 }

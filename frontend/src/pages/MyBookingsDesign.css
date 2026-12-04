@@ -1,0 +1,90 @@
+.client-bookings-page .mb-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 28%);
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.15rem, 4vw, 2.5rem);
+  border: 1px solid #d8c8e3;
+  border-radius: 1.25rem;
+  background: linear-gradient(115deg, #fffaf5, #f2eaf8);
+  color: #372644;
+}
+
+.mb-banner .mb-kicker {
+  color: #694979;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.mb-banner h1 {
+  margin: 0.35rem 0 0.65rem;
+}
+
+.mb-intro p {
+  max-width: 48ch;
+  margin: 0.7rem 0 1.15rem;
+  line-height: 1.6;
+}
+
+.mb-banner .mb-art {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  height: auto;
+  justify-self: center;
+}
+
+.client-bookings-page .mb-banner .mb-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0.55rem 1rem;
+  border-radius: 0.6rem;
+  background: #513260;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.client-bookings-page .mb-action:hover {
+  text-decoration: underline;
+}
+
+.client-bookings-page .mb-action:focus-visible {
+  outline: 3px solid #175aa2;
+  outline-offset: 3px;
+}
+
+.client-bookings-page .mb-empty {
+  margin: 1.25rem 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #dad2df;
+  border-inline-start: 0.35rem solid #826195;
+  border-radius: 0.8rem;
+  color: #382843;
+  background: #fff;
+}
+
+.mb-empty h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.mb-empty p {
+  margin: 0.5rem 0 0;
+  line-height: 1.55;
+}
+
+@media (max-width: 36rem) {
+  .client-bookings-page .mb-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .mb-banner .mb-art {
+    width: 7rem;
+    justify-self: start;
+  }
+}

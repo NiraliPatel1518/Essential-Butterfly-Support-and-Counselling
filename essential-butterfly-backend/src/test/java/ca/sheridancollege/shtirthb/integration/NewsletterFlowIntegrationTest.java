@@ -385,17 +385,21 @@ class NewsletterFlowIntegrationTest {
     // ----------------------------------------------------------------- sending
 
     /*
-     * Checks: Sending with no subscribers is refused.
-     * How:    The answer is 409, the campaign stays DRAFT, and the fake mail sender is never called.
+     * Checks: Sending with no subscribers still publishes the newsletter on the customers' dashboard.
+     * How:    The answer is 200 with status SENT and 0 recipients. In the database the campaign is
+     *   SENT and has a sent date. No email is sent. (Before Sprint 4 this was refused with 409.)
      */
     @Test
-    void sendingWithoutSubscribers_isRefused() throws Exception {
+    void sendingWithoutSubscribers_stillPublishes() throws Exception {
         long id = newDraft();
 
         adminPost("/api/admin/newsletter/" + id + "/send")
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SENT"))
+                .andExpect(jsonPath("$.recipientCount").value(0));
 
-        assertEquals("DRAFT", campaign(id).getStatus());
+        assertEquals("SENT", campaign(id).getStatus());
+        assertTrue(campaign(id).getSentAt() != null);
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 

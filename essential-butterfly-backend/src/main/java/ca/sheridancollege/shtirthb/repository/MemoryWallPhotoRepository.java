@@ -82,4 +82,18 @@ public interface MemoryWallPhotoRepository
 
     @Query("select coalesce(sum(p.sizeBytes), 0) from MemoryWallPhoto p")
     long totalSizeBytes();
+
+    /*
+     * Subjects of the newsletters (drafts and sent ones that were not
+     * deleted) whose content places this photo. A photo in use there cannot
+     * be deleted from the Memory Wall.
+     */
+    @Query(value = """
+            select subject
+              from newsletter_campaigns
+             where deleted_at is null
+               and strpos(content, :marker) > 0
+             order by id
+            """, nativeQuery = true)
+    List<String> findNewsletterSubjectsUsing(@Param("marker") String marker);
 }

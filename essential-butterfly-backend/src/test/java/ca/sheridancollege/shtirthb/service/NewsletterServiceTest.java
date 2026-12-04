@@ -23,8 +23,12 @@ class NewsletterServiceTest {
     @Mock NewsletterDeliveryRepository deliveries;
     @Mock FeatureVisibilityRepository features;
     @Mock NewsletterMailService mail;
+    @Mock MemoryWallService memoryWall;
+    @Mock MemoryWallPhotoRepository memoryWallPhotos;
+    @Mock AuditTrailService auditTrail;
+    @Mock AppointmentClock clock;
     NewsletterService service;
-    @BeforeEach void setUp() { service = new NewsletterService(subscribers, campaigns, deliveries, features, mail); }
+    @BeforeEach void setUp() { service = new NewsletterService(subscribers, campaigns, deliveries, features, mail, memoryWall, memoryWallPhotos, auditTrail, clock); }
 
     /*
      * Checks: Subscribing cleans the email and saves the consent.

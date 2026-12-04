@@ -5,7 +5,8 @@
 //         correctly with published photos.
 // How:    Playwright opens Chromium. Test 1 uses the real stack and whatever is
 //         in the database. Tests 2 to 4 answer the photo list with three fake
-//         published photos, so the slideshow can be tested on an empty database.
+//         published photos, open the slideshow from the gallery and test it on an
+//         empty database.
 //         Any failed check sets a non-zero exit code, so the CI/CD pipeline
 //         stops and nothing is deployed.
 import { chromium } from "playwright";
@@ -98,27 +99,41 @@ try {
     }
   });
 
-  await check("the slideshow shows the first photo and moves on by itself", async () => {
+  // The wall shows a gallery of photos. Choosing one opens the slideshow in a popup.
+  const slideshow = (page) => page.getByRole("dialog", { name: "Memory slideshow" });
+
+  await check("choosing a photo opens the slideshow, which moves on by itself", async () => {
     const context = await browser.newContext();
     try {
       const page = await openWithPhotos(context);
-      await position(page, "Community memory · 1 of 3");
-      await page.getByRole("img", { name: "Children at the park" }).waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "Children at the park" }).click();
+
+      await slideshow(page).waitFor({ state: "visible", timeout: 5000 });
+      await position(page, "Photo 1 of 3");
+      await slideshow(page).getByRole("img", { name: "Children at the park" }).waitFor({ state: "visible" });
 
       await page.clock.runFor(SLIDE_MS + 500);
-      await position(page, "Community memory · 2 of 3");
+      await position(page, "Photo 2 of 3");
     } finally {
       await context.close();
     }
   });
 
-  await check("a visitor can choose a photo, pause and play", async () => {
+  await check("a visitor can choose a photo, move between photos, pause and play", async () => {
     const context = await browser.newContext();
     try {
       const page = await openWithPhotos(context);
 
-      await page.getByRole("button", { name: "Show photo 3: A butterfly on a flower" }).click();
-      await position(page, "Community memory · 3 of 3");
+      await page.getByRole("button", { name: "A butterfly on a flower" }).click();
+      await position(page, "Photo 3 of 3");
+      await page.getByRole("button", { name: "Pause slideshow" }).waitFor({ state: "visible" });
+
+      await page.getByRole("button", { name: "Next photo" }).click();
+      await position(page, "Photo 1 of 3");
+      await page.getByRole("button", { name: "Previous photo" }).click();
+      await position(page, "Photo 3 of 3");
+
+      await page.getByRole("button", { name: "Pause slideshow" }).click();
       await page.getByRole("button", { name: "Play slideshow" }).waitFor({ state: "visible" });
 
       await page.getByRole("button", { name: "Play slideshow" }).click();
@@ -132,10 +147,17 @@ try {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     try {
       const page = await openWithPhotos(context);
+      await page.getByRole("button", { name: "Children at the park" }).click();
+
       await page.getByRole("button", { name: "Play slideshow" }).waitFor({ state: "visible" });
+      await position(page, "Photo 1 of 3");
 
       await page.clock.runFor(SLIDE_MS * 2);
-      await position(page, "Community memory · 1 of 3");
+      await position(page, "Photo 1 of 3");
+      assert(
+        (await page.getByText("Photo 2 of 3").count()) === 0,
+        "The slideshow moved on although the visitor prefers reduced motion"
+      );
     } finally {
       await context.close();
     }

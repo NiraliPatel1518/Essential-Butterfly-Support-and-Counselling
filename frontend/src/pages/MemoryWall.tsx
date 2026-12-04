@@ -27,6 +27,11 @@ export default function MemoryWall() {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const swipeStartRef = useRef<{
+  id: number;
+  x: number;
+  y: number;
+} | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -232,8 +237,50 @@ export default function MemoryWall() {
 
             <figure className="mw-figure">
               <div className="mw-stage">
-                <img src={publicImageUrl(current.id)} alt={current.altText} />
+<img
+  src={publicImageUrl(current.id)}
+  alt={current.altText}
+  draggable={false}
+  style={{ touchAction: "pan-y pinch-zoom" }}
+  onTouchStart={(event) => {
+    // Only a single finger on the enlarged photo can start a swipe.
+    swipeStartRef.current = null;
+    if (count < 2 || event.touches.length !== 1) return;
 
+    const finger = event.touches[0];
+    swipeStartRef.current = {
+      id: finger.identifier,
+      x: finger.clientX,
+      y: finger.clientY,
+    };
+  }}
+  onTouchMove={(event) => {
+    // Leave pinch-to-zoom to the browser.
+    if (event.touches.length !== 1) swipeStartRef.current = null;
+  }}
+  onTouchCancel={() => {
+    swipeStartRef.current = null;
+  }}
+  onTouchEnd={(event) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+
+    if (!start || event.touches.length !== 0) return;
+
+    const finger = Array.from(event.changedTouches).find(
+      (touch) => touch.identifier === start.id
+    );
+    if (!finger) return;
+
+    const dx = finger.clientX - start.x;
+    const dy = finger.clientY - start.y;
+
+    // Ignore taps, small movements, and mostly vertical scrolling.
+    if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+
+    movePhoto(dx < 0 ? 1 : -1);
+  }}
+/>
                 {count > 1 && (
                   <>
                     <button

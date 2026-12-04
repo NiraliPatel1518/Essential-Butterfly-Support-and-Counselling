@@ -94,7 +94,7 @@ async function showGallery(months: WallMonth[] = MONTHS, reduced = false) {
 }
 
 function openPhoto(name: string) {
-  const thumbnail = screen.getByRole("button", { name, exact: true });
+ const thumbnail = screen.getByRole("button", { name });
   thumbnail.focus();
   fireEvent.click(thumbnail);
 
@@ -306,5 +306,58 @@ describe("Memory Wall: slideshow timing", () => {
     fireEvent.click(viewer.getByRole("button", { name: "Play slideshow" }));
     advance(SLIDE_MS);
     expect(viewer.getByRole("img", { name: "A butterfly on a flower" })).toBeVisible();
+  });
+});
+describe("Memory Wall: mobile swipe", () => {
+  function swipe(image: HTMLElement, dx: number, dy = 0) {
+    const start = { identifier: 1, clientX: 150, clientY: 120 };
+    const end = { ...start, clientX: 150 + dx, clientY: 120 + dy };
+
+    fireEvent.touchStart(image, { touches: [start], changedTouches: [start] });
+    fireEvent.touchEnd(image, { touches: [], changedTouches: [end] });
+  }
+
+  it("swipes left and right without changing the visitor's playback choice", async () => {
+    await showGallery();
+    vi.useFakeTimers();
+    const { viewer } = openPhoto("Children at the park");
+    const image = () => viewer.getByRole("img");
+
+    advance(6000);
+    swipe(image(), -90);
+    expect(image()).toHaveAccessibleName("A birthday cake");
+
+    // The swipe gives the new photo a fresh seven seconds.
+    advance(6999);
+    expect(image()).toHaveAccessibleName("A birthday cake");
+    advance(1);
+    expect(image()).toHaveAccessibleName("A butterfly on a flower");
+
+    fireEvent.click(viewer.getByRole("button", { name: "Pause slideshow" }));
+    swipe(image(), 90);
+    expect(image()).toHaveAccessibleName("A birthday cake");
+
+    advance(SLIDE_MS * 2);
+    expect(image()).toHaveAccessibleName("A birthday cake");
+    expect(viewer.getByRole("button", { name: "Play slideshow" })).toBeVisible();
+  });
+
+  it("ignores a short tap, vertical scrolling, and a cancelled gesture", async () => {
+    await showGallery(MONTHS, true);
+    const { viewer } = openPhoto("Children at the park");
+    const image = viewer.getByRole("img");
+
+    swipe(image, -8, 3);
+    swipe(image, -55, 110);
+
+    const start = { identifier: 2, clientX: 150, clientY: 120 };
+    fireEvent.touchStart(image, { touches: [start] });
+    fireEvent.touchCancel(image);
+    fireEvent.touchEnd(image, {
+      touches: [],
+      changedTouches: [{ ...start, clientX: 30 }],
+    });
+
+    expect(image).toHaveAccessibleName("Children at the park");
   });
 });

@@ -86,16 +86,20 @@ button:disabled,
 
 [role="alert"], [role="status"] { overflow-wrap: anywhere; }
 
-.dashboard-description,
-.dashboard-section p,
-.feature-description,
+/* Admin dashboard: readable descriptions on white and pale panels. */
+.dashboard-page .dashboard-description,
+.dashboard-page .dashboard-section-heading p,
+.dashboard-page .feature-description {
+  color: #493650;
+}
+
+/* Preserve the existing colors outside the admin dashboard. */
 .intake-guidance-card p,
 .intake-privacy-note,
 .contact-intro-text,
 .site-footer .footer-brand > p {
   color: #ffffff;
 }
-
 .dashboard-table-wrapper {
   max-width: 100%;
   overflow-x: auto;

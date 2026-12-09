@@ -400,7 +400,7 @@ function AdminDashboard() {
           <div>
             <p className="dashboard-eyebrow">ESSENTIAL BUTTERFLY</p>
             <h1>Admin Dashboard</h1>
-            <p className="dashboard-description">
+            <p id="admin-dashboard-description" className="dashboard-description">
               Manage contact messages, client intake requests and
               public website features.
             </p>

@@ -299,10 +299,7 @@ function Appointments() {
                     <button
                       type="button"
                       className="appt-slot"
-                      aria-label={`${formatDay(slot.startsAt)}, ${formatRange(
-                        slot.startsAt,
-                        slot.endsAt
-                      )}, ${minutesLabel(slot.minutes)}. Select this time.`}
+                      aria-label={`${formatTime(slot.startsAt)} ${minutesLabel(slot.minutes)}. ${formatDay(slot.startsAt)}, ${formatRange(slot.startsAt, slot.endsAt)}. Select this time.`}
                       onClick={(event) =>
                         void chooseSlot(slot, event.currentTarget)
                       }

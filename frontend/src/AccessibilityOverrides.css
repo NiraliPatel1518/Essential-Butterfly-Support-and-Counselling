@@ -101,6 +101,14 @@ button:disabled,
   color: #ffffff;
 }
 
+/* Admin dashboard: slightly darker descriptions on white and pale panels. */
+.dashboard-page .dashboard-description,
+.dashboard-page .dashboard-section-heading p,
+.dashboard-page .feature-description {
+  color: #493650;
+}
+
+
 .dashboard-table-wrapper {
   max-width: 100%;
   overflow-x: auto;

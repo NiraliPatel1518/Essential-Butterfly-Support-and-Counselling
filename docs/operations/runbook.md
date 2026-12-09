@@ -157,7 +157,7 @@ Settings (GitHub → Settings → Secrets and variables → Actions):
 | `EC2_SSH_KEY` | Secret | Full contents of `labsuser.pem` (AWS Academy → AWS Details → Download PEM) |
 | `EC2_HOST_KEY` | Secret | Output of `cat /etc/ssh/ssh_host_ed25519_key.pub` on the server |
 | `AUTO_DEPLOY` | Variable | `true` to deploy automatically after CI. Anything else = manual only |
-| `SITE_URL` | Variable | Public address, e.g. `https://example.com` (optional, used for a final check) |
+| `SITE_URL` | Variable | Public address, e.g. `https://example.com`. Needed for the post-deployment smoke test (without it the test is skipped with a warning) |
 
 **Deploy by hand / go back to an older version:** Actions → Deploy to EC2 → Run workflow → enter `main` or a commit id that is on `main`.
 

@@ -155,17 +155,24 @@ jobs:
             exit 1
           fi
 
-      - name: Check the public website
+      # Post-deployment smoke test: runs after the deploy against the PUBLIC
+      # address and fails the workflow if the live site is not healthy.
+      # The checks are in scripts/deploy/post-deploy-smoke.sh (home page, API,
+      # a protected route refusing a visitor, security headers, hidden version).
+      - name: Smoke test the live website
         env:
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
           if [ -z "$SITE_URL" ]; then
-            echo "Repository variable SITE_URL is not set - skipping the public check."
+            echo "::warning::Repository variable SITE_URL is not set, so the live site was NOT tested. Set it to the public address (for example https://example.org)."
+            {
+              echo "### Post-deployment smoke test"
+              echo ""
+              echo "Skipped: the repository variable \`SITE_URL\` is not set."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          curl -fsS --max-time 15 -o /dev/null "$SITE_URL/"
-          curl -fsS --max-time 15 -o /dev/null "$SITE_URL/api/features"
-          echo "$SITE_URL is up."
+          bash scripts/deploy/post-deploy-smoke.sh "$SITE_URL"
 
       - name: Remove the SSH key
         if: always()

@@ -186,4 +186,14 @@ public class Appointment {
     public String getCancelledBy() {
         return cancelledBy;
     }
+
+    /*
+     * UC-18: the client's account is being deleted. The appointment stays in
+     * the records without the link to the account, exactly what the
+     * database's ON DELETE SET NULL does. updatedAt is not touched: for a
+     * cancelled appointment it is the moment it was cancelled.
+     */
+    public void unlinkClient() {
+        this.client = null;
+    }
 }

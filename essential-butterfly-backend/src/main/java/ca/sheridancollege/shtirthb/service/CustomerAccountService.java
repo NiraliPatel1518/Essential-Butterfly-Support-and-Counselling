@@ -185,6 +185,19 @@ public class CustomerAccountService {
 
         List<String> eventIds = cancelAll(upcoming, DELETED_REASON, now);
 
+        /*
+         * Hibernate 7 refuses to delete an account that a loaded appointment
+         * still points to (TransientObjectException, which was a 500). So
+         * every appointment of this customer is unlinked first, the same as
+         * the database's ON DELETE SET NULL would do.
+         */
+        List<Appointment> history = appointments.findAllForClient(client.getId());
+
+        if (!history.isEmpty()) {
+            history.forEach(Appointment::unlinkClient);
+            appointments.saveAllAndFlush(history);
+        }
+
         clients.delete(client);
         clients.flush();
 

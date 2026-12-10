@@ -1,0 +1,43 @@
+name: Site on/off
+
+# Turns the website on (2 tasks, auto scaling up to 4) or off (0 tasks) to
+# save AWS Academy credit. Actions tab -> "Site on/off" -> "Run workflow".
+# Uses the same ECS deployer as deploy.yml; no AWS keys, no server.
+# "off" only stops the containers: RDS, S3 and every setting stay as they are.
+
+on:
+  workflow_dispatch:
+    inputs:
+      state:
+        description: "on or off"
+        required: true
+        type: choice
+        options: ["on", "off"]
+        default: "on"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-ecs
+  cancel-in-progress: false
+
+jobs:
+  power:
+    name: Turn the site ${{ github.event.inputs.state }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Send the request
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          DEPLOY_SECRET: ${{ secrets.DEPLOY_SECRET }}
+          STATE: ${{ github.event.inputs.state }}
+        run: |
+          python3 scripts/deploy/ecs-call.py power "$STATE"
+          if [ "$STATE" = "on" ]; then
+            echo "::notice::ECS is starting 2 tasks; the site answers again in about 4-6 minutes."
+          fi

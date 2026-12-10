@@ -1,5 +1,7 @@
 # Moving photos to Amazon S3 and the database to Amazon RDS
 
+> **Done and historical (Dec 2026).** This move was completed. The one-time copy scripts it mentions (`scripts/aws/copy-*.sh`) were removed when the site moved to ECS only ([ADR-0014](../adr/0014-ecs-only-orchestration.md)); they are in the Git history.
+
 QAP feedback: *use Amazon S3 for photo and media storage* and *migrate the
 database to Amazon RDS*. Professor: *EBS is tied to the EC2 instance; what
 happens if it fails?* After this guide the EC2 instance keeps **no data**:

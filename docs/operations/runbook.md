@@ -140,40 +140,33 @@ An incident is anything that stops visitors or Casey from using the site, or tha
 - Automatic database backups and a health-check endpoint.
 - Send password reset links by email.
 
-## 9. Automatic deploy (CD) to EC2
+## 9. Automatic deploy (CD) to Amazon ECS
 
-Every push to `main` goes through **CI/CD Pipeline** (tests, Docker build, integration test). When it passes, **Deploy to EC2** (`.github/workflows/deploy.yml`) connects to the server over SSH and runs `scripts/deploy/ec2-deploy.sh` for that exact commit. The script:
+The site runs only on **Amazon ECS (Fargate)**; there is no EC2 server and one deploy path ([ADR-0014](../adr/0014-ecs-only-orchestration.md)). Every push to `main` goes through **CI/CD Pipeline** (tests, Docker build, integration test). When it passes, its **Publish Docker Images** job publishes the backend, web and edge images (tag = commit id) and **Deploy to ECS** (`.github/workflows/deploy.yml`) sends one signed request to the ECS deployer (`deploy/ecs/deployer/lambda_function.py`, an AWS Lambda function). The deployer:
 
-1. Checks the server is in the expected state (secret files present, database running, no files edited by hand). Otherwise it stops without changing anything.
-2. Backs up the database to `~/backups/` on the server (the newest 14 are kept). This happens before the new backend starts, because Flyway applies new migrations on start.
-3. Checks out the commit, builds the images and replaces **only** `backend` and `frontend`, then restarts `gateway`. The `db` container, the volumes, Caddy and the files `secrets/`, `.env`, `Caddyfile`, `docker-compose.aws.yml` are never touched.
-4. Checks `/` and `/api/features`. If they do not answer within 3 minutes it rolls back to the previous commit by itself.
+1. Takes an RDS snapshot (`eb-predeploy-…`, newest 7 kept) before the new backend starts, because Flyway applies new migrations on start.
+2. Registers a new task definition with the new image tags and updates the ECS service.
+3. ECS does a rolling deployment: new tasks must pass their health checks before old ones stop; a failed release is rolled back by the circuit breaker.
+
+`deploy.yml` then waits for the rollout and runs the post-deployment smoke test against the live site.
 
 Settings (GitHub → Settings → Secrets and variables → Actions):
 
 | Name | Kind | Value |
 |---|---|---|
-| `EC2_HOST` | Secret | The Elastic IP of the server |
-| `EC2_SSH_KEY` | Secret | Full contents of `labsuser.pem` (AWS Academy → AWS Details → Download PEM) |
-| `EC2_HOST_KEY` | Secret | Output of `cat /etc/ssh/ssh_host_ed25519_key.pub` on the server |
+| `DEPLOY_URL` | Variable | The deployer's URL (printed by `scripts/aws/ecs-only-setup.sh prepare`) |
+| `DEPLOY_SECRET` | Secret | The deployer's secret (printed once by the same script; also in SSM `/essential-butterfly/deploy_secret`) |
 | `AUTO_DEPLOY` | Variable | `true` to deploy automatically after CI. Anything else = manual only |
-| `SITE_URL` | Variable | Public address, e.g. `https://example.com`. Needed for the post-deployment smoke test (without it the test is skipped with a warning) |
+| `SITE_URL` | Variable | Public address, e.g. `https://184-193-202-252.sslip.io`. Needed for the post-deployment smoke test (without it the test is skipped with a warning) |
 
-**Deploy by hand / go back to an older version:** Actions → Deploy to EC2 → Run workflow → enter `main` or a commit id that is on `main`.
+**Deploy by hand / go back to an older version:** Actions → Deploy to ECS → Run workflow → enter `main` or a commit id that is on `main`.
 
-**The lab must be running.** When the AWS Academy lab is stopped, the deploy fails with "Cannot reach the server". Start the lab and use *Re-run jobs*.
+**Turn the site off/on:** Actions → Site on/off.
 
-**Do not edit tracked files on the server.** Change them in GitHub instead. The deploy refuses to run while the server has local edits.
+**The lab must be running.** When the AWS Academy lab is stopped, the deploy fails with "deployer not reachable". Start the lab and use *Re-run jobs*.
 
-**Which database is backed up:** the one the backend uses. Before the RDS move that is the `db` container; after it (`docs/operations/aws-s3-rds-migration.md`) it is Amazon RDS, and the deploy log says `Database: ... (Amazon RDS)`. RDS also keeps its own automatic daily backups.
-
-**Restore a backup** (only if a release damaged data):
-```
-gunzip -c ~/backups/<file>.sql.gz | sudo docker exec -i essential-butterfly-db psql -U postgres -d essential_butterfly_restore
-```
-Restore into a new database first and check it before replacing anything.
+**Restore a backup** (only if a release damaged data): RDS → Snapshots → choose `eb-predeploy-…` → Restore snapshot. This creates a new database; check it before pointing the site at it.
 
 ## 10. Amazon ECS
 
-When the repository variable `DEPLOY_TARGET` is `ecs`, the site runs on Amazon ECS (Fargate) behind a load balancer and CloudFront, and CD builds the images on the EC2 server, pushes them to ECR and rolls them out on ECS (`scripts/deploy/ecs-deploy.sh`). Setup, switching, turning the site off/on to save credit, going back to EC2 and troubleshooting: [aws-ecs.md](aws-ecs.md).
-
+Architecture, one-time setup, turning the site off/on, backups and troubleshooting: [aws-ecs.md](aws-ecs.md).

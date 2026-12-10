@@ -124,7 +124,7 @@ Tests run automatically on GitHub every time someone pushes code or opens a pull
 | | Build and Test Frontend | `npm run build` and the frontend tests |
 | | Docker Build and Integration Tests | Builds the containers, starts them, checks the database, backend and frontend, then runs the accessibility scan, the nginx security settings check, the end-to-end tests and the gateway security tests |
 | | Publish Docker Images | Only on `main`, and only if all jobs above passed |
-| **Deploy to EC2** (`.github/workflows/deploy.yml`) | Deploy | Only on `main`, only after the CI/CD Pipeline succeeded |
+| **Deploy to ECS** (`.github/workflows/deploy.yml`) | Deploy | Only on `main`, only after the CI/CD Pipeline succeeded; then the post-deployment smoke test |
 
 **If any test fails, the pipeline stops:** the failed job turns red, the images are not published and the site is not deployed. Test reports (accessibility, nginx, gateway, end-to-end) are saved with each run as the `accessibility-and-integration-reports` artifact.
 

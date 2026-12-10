@@ -1,0 +1,36 @@
+# Caddy for the "edge" container on Amazon ECS: the HTTPS front door.
+#
+# Traffic: browser -> Network Load Balancer (Elastic IP, TCP 80/443, passes
+# the bytes through untouched) -> THIS Caddy (HTTPS, free Let's Encrypt
+# certificate) -> nginx in the "web" container (127.0.0.1:8081) -> backend.
+#
+# All copies of the task share one EFS folder mounted at /data, so they share
+# ONE certificate (Caddy coordinates them as a cluster). Without it, every new
+# copy would ask Let's Encrypt for a new certificate and hit its weekly limit.
+#
+# SITE_HOST comes from the task definition, e.g. 184-193-202-252.sslip.io.
+
+{
+	# Caddy's own admin API stays on localhost (used by the container health check).
+	admin 127.0.0.1:2019
+}
+
+{$SITE_HOST} {
+	encode gzip
+	# Caddy sets X-Forwarded-For to the visitor's address (it ignores any
+	# value the visitor sends), so nginx rate-limits per visitor.
+	reverse_proxy 127.0.0.1:8081
+}
+
+# Plain HTTP (port 80): only the load balancer health check is answered;
+# everything else is sent to HTTPS. Caddy still answers Let's Encrypt's
+# HTTP challenge here by itself.
+http:// {
+	handle /lb-health {
+		rewrite * /api/features
+		reverse_proxy 127.0.0.1:8081
+	}
+	handle {
+		redir https://{$SITE_HOST}{uri} 308
+	}
+}

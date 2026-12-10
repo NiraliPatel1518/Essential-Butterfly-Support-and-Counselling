@@ -7,6 +7,9 @@ SECRET_MAP, a comma-separated list of ENV_NAME=ssm-parameter-arn pairs, so
 the task reads them from SSM Parameter Store when it starts; no secret
 value is ever written into the task definition.
 
+Used once by scripts/aws/ecs-only-setup.sh (later deploys copy the service's
+current task definition and only change the image tags).
+
 Usage:  python3 deploy/ecs/render-task-definition.py > taskdef.json
 """
 import json

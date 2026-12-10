@@ -1,136 +1,99 @@
-# Running the site on Amazon ECS (Fargate)
+# Running the site on Amazon ECS (ECS only, no EC2)
 
-Professor's feedback: *a single EC2 host is good for development, but
-production needs an orchestration tool. Try ECS.* This guide moves the
-application containers from the EC2 instance to **Amazon ECS on Fargate**.
-
-Done before this guide (`aws-s3-rds-migration.md`): the data is in **RDS**
-and the photos are in **S3**, so the containers keep no state and ECS can
-replace them at any time.
+Why and how it was decided: [ADR-0014](../adr/0014-ecs-only-orchestration.md).
 
 ```
-Browser --HTTPS--> Caddy (EC2) --> Load balancer --> ECS task (Fargate)  --> RDS
-                                                     |- web: nginx + React    \-> S3
-                                                     \- backend: Spring Boot
-GitHub merge --> CI --> CD --> EC2 (builds) --> ECR images --> ECS rolling update
+Browser
+  -> https://184-193-202-252.sslip.io
+  -> Network Load Balancer (Elastic IP 184.193.202.252, TCP 80/443, 2 AZs)
+  -> ECS service "essential-butterfly" (Fargate, 2 tasks, auto scaling 2-4)
+       each task:  edge (Caddy, HTTPS)  ->  web (nginx, :8081)  ->  backend (Spring Boot, :8080)
+                   certificate on EFS (shared by all tasks)
+  -> Amazon RDS (PostgreSQL), Amazon S3 (photos), SSM Parameter Store (secrets)
+
+GitHub: CI tests -> publishes images to Docker Hub (tag = commit id)
+        -> deploy.yml -> ECS deployer (Lambda, signed request)
+        -> RDS snapshot -> new task definition -> ECS rolling deployment
+        -> deploy.yml waits for ECS -> smoke test of the live site
 ```
 
-| Piece | Why |
+What ECS does by itself:
+- keeps **2 tasks** running in two Availability Zones and replaces one whose health check fails;
+- starts `web` only when `backend` is healthy, and `edge` only when `web` is healthy;
+- adds tasks (up to 4) when the average CPU is above 60 %, removes them later;
+- deploys a new version task by task and rolls back by itself if it never becomes healthy.
+
+## A. One-time switch from EC2 to ECS only
+
+Needs: the change merged to `main` and the CI run of that merge green
+(its **Publish Docker Images** job publishes `essential-butterfly`,
+`essential-butterfly-web` and `essential-butterfly-edge` to Docker Hub).
+The three Docker Hub repositories must be **public**.
+
+1. Start the lab. Open the lab's **terminal** (or AWS CloudShell) and get the code:
+   ```
+   curl -fsSL https://github.com/NiraliPatel1518/essential-butterfly-support-and-counselling/archive/refs/heads/main.tar.gz | tar xz
+   cd essential-butterfly-support-and-counselling-main
+   ```
+2. Prepare (the live site is not changed):
+   ```
+   bash scripts/aws/ecs-only-setup.sh prepare
+   ```
+   It asks for the Docker Hub user name, creates the EFS folder, the ECS
+   deployer, the target groups, a second Elastic IP and the new task
+   definition, and prints **DEPLOY_URL** and **DEPLOY_SECRET**.
+3. In GitHub -> Settings -> Secrets and variables -> Actions: add the
+   variable `DEPLOY_URL` and the secret `DEPLOY_SECRET`.
+4. Switch (about 5-10 minutes without the site):
+   ```
+   bash scripts/aws/ecs-only-setup.sh cutover
+   ```
+   Type `YES`. It moves the Elastic IP from EC2 to the new load balancer,
+   starts 2 tasks, waits until `https://184-193-202-252.sslip.io` answers,
+   turns on auto scaling and **stops** the EC2 server (not deleted).
+5. In GitHub delete the old secrets `EC2_HOST`, `EC2_SSH_KEY`,
+   `EC2_HOST_KEY` and the variable `DEPLOY_TARGET`. Keep `AUTO_DEPLOY` and `SITE_URL`.
+6. After a few good days: `bash scripts/aws/ecs-only-setup.sh cleanup`
+   (deletes the old Application Load Balancer), then terminate the stopped
+   EC2 instance in the console.
+
+**Undo step 4:** `bash scripts/aws/ecs-only-setup.sh rollback` (old ECS
+version behind the old load balancer, EC2 started and given the Elastic IP
+back). Only possible before `cleanup`.
+
+## B. Every lab session
+
+Nothing to do. Start the lab; ECS keeps the service at 2 tasks.
+
+## C. Deploying
+
+Merge to `main` -> CI green -> **Deploy to ECS** runs by itself (variable
+`AUTO_DEPLOY=true`). Its log shows the RDS snapshot, the new task
+definition, the rollout (`COMPLETED`) and the smoke test.
+Older version: Actions -> Deploy to ECS -> Run workflow -> commit id on `main`.
+If the lab was off, the deploy fails with "deployer not reachable": start
+the lab and use **Re-run jobs**.
+
+## D. Turning the site off / on (saves credit)
+
+Actions -> **Site on/off** -> Run workflow -> `off` (0 tasks) or `on`
+(2 tasks, auto scaling 2-4, ready in about 4-6 minutes). RDS, S3 and every
+setting stay as they are. The load balancer and EFS still cost a little.
+
+## E. Database backups
+
+Before every deploy the deployer takes an RDS snapshot named
+`eb-predeploy-<date>-<commit>` (RDS -> Snapshots); the newest 7 are kept.
+RDS also keeps its own automatic daily backups. Restore = RDS -> Snapshots
+-> Restore snapshot (creates a NEW database; check it before switching).
+
+## F. Troubleshooting
+
+| Problem | Where to look |
 |---|---|
-| **ECS service, 1 Fargate task** | ECS keeps the task running; if it crashes or fails its health check, ECS starts a new one. Deploys are rolling: the new task must be healthy before the old one stops. |
-| **Deployment circuit breaker** | A release that never becomes healthy is rolled back automatically. |
-| **Application Load Balancer** | Sends traffic only to healthy tasks. Health check: `/api/features` (nginx -> backend -> database). Accepts traffic **only from the EC2 server's IP**. |
-| **Caddy on EC2** | Keeps the existing HTTPS address `https://184-193-202-252.sslip.io` and passes the traffic to the load balancer. |
-| **ECR** | Stores the images. Keeps the last 10 of each. |
-| **SSM Parameter Store** | Holds the secrets (encrypted). The task reads them when it starts; they are not in the code, the images or the task definition. |
-| **CloudWatch Logs** | Container logs, kept 7 days: CloudWatch -> Log groups -> `/ecs/essential-butterfly`. |
-| **EC2** | Only passes HTTPS through (Caddy) and builds images for CD. It keeps no data and runs no application code. |
-
-**Why HTTPS stays on EC2:** AWS Academy does not allow CloudFront (neither
-LabRole nor the console login: `cloudfront:ListDistributions` denied), and a
-load-balancer certificate (ACM) needs a domain we own. If either becomes
-available, the setup also supports CloudFront (`CLOUDFRONT_DOMAIN=...`).
-In AWS Academy the EC2 instance stops when the lab session ends anyway, and
-ECS is turned off at the same time to save credit, so this changes nothing
-in practice.
-
-AWS Academy rules followed: Fargate (no EC2 auto scaling group needed) and
-**LabRole** as the task role and the task execution role (Learner Lab
-Readme). Nothing creates IAM roles.
-
-**Cost** (about $47 of lab credit left on Nov 25): load balancer ~$0.75/day
-(always), one task ~$0.70/day (only while on), RDS ~$0.50/day. Turn ECS off
-when nobody needs the site (see "On / off").
-
-**No database or code-behaviour change.** The same backend image as on
-EC2; the web image is the same React build with the same nginx rules,
-in one container.
-
----
-
-## A. Merge the code (no change to the live site)
-
-CD only deploys to ECS when the repository variable `DEPLOY_TARGET` is
-`ecs`. Until then it keeps deploying to EC2 exactly as before.
-
-## B. Create the AWS pieces (site stays up on EC2)
-
-EC2 Instance Connect:
-```
-cd ~/app
-git log -1 --oneline      # must show the merge from step A
-PUBLIC_URL=https://184-193-202-252.sslip.io bash scripts/aws/ecs-setup.sh
-```
-Takes 10-15 minutes (most of it is building the images and waiting for the
-first task to be healthy). Each step prints what it did; secret values are
-never printed. It is safe to run again; later runs do not need `PUBLIC_URL`.
-
-It ends with:
-```
-ECS is set up and running (ec2). Public address: https://184-193-202-252.sslip.io
-```
-At this point ECS runs, but visitors are still served by the EC2 containers.
-
-## C. Check ECS before switching
-
-```
-source ~/ecs-config.env
-curl -s http://$ALB_DNS/api/features; echo
-```
-must print the features list (JSON). ECS console -> Clusters ->
-essential-butterfly -> Services -> essential-butterfly: 1 task Running,
-Health "healthy".
-
-## D. Switch to ECS (about 10 seconds; the address stays the same)
-
-```
-cd ~/app
-bash scripts/aws/switch-site.sh ecs
-```
-It checks ECS answers, points Caddy at the load balancer, checks the public
-address (and switches back by itself if that fails), then stops the app
-containers on EC2.
-
-Then GitHub -> Settings -> Secrets and variables -> Actions -> **Variables**:
-`DEPLOY_TARGET` = `ecs`. From now on every merge to `main` is tested, then
-built on EC2, pushed to ECR and rolled out on ECS (the deploy log shows
-`Deploy target: ecs`).
-
-Test the site: home page, sign in as admin and as a client, Memory Wall
-photo, appointments.
-
-## On / off (saves credit)
-
-```
-bash scripts/aws/ecs-scale.sh off      # 0 tasks (the site shows an error page)
-bash scripts/aws/ecs-scale.sh on       # 1 task, ready in 3-6 minutes
-bash scripts/aws/ecs-scale.sh status
-```
-"off" stops only the containers; the data stays in RDS and S3. A deploy
-while ECS is off updates ECS, and the new version starts with "on".
-Turn it on before a demo, off at the end of the day.
-
-## Going back to EC2
-
-```
-bash scripts/aws/switch-site.sh ec2
-bash scripts/aws/ecs-scale.sh off
-```
-and set `DEPLOY_TARGET` to `ec2`. The EC2 containers also use RDS and S3,
-so no data is lost either way.
-
-## Troubleshooting
-
-| What you see | Where to look |
-|---|---|
-| Deploy says "did not become healthy" | ECS -> cluster -> service -> **Events** and **Logs**; or CloudWatch -> Log groups -> `/ecs/essential-butterfly` -> newest `backend/...` stream. ECS already rolled back; the site stays up. |
-| Task stops right after starting, "ResourceInitializationError" | It could not pull the image or read a secret: check LabRole is the task execution role (ECS -> Task definitions -> latest revision). |
-| Site shows 502/503 | Is ECS off? `bash scripts/aws/ecs-scale.sh status`. Otherwise target group health (EC2 -> Target groups -> essential-butterfly-tg -> Targets). |
-| Deploy says "Cannot reach the server" | The AWS Academy lab is not started (EC2 is stopped). |
-
-## After the project (to stop all costs)
-
-In this order: ECS service (set 0 tasks, delete), ECS cluster, load
-balancer, target group, ECR repositories, RDS (turn off deletion protection;
-take a final snapshot), S3 bucket. Only after the client has a copy of the
-data.
+| Site shows nothing / 502 | ECS -> Clusters -> essential-butterfly -> Services -> Events; Tasks (stopped reason). Is the site off? Run **Site on/off** -> `on`. Is RDS stopped? RDS -> Databases -> Start. |
+| A task keeps restarting | CloudWatch -> Log groups -> `/ecs/essential-butterfly` (streams `backend/…`, `web/…`, `edge/…`) |
+| HTTPS certificate error | Log stream `edge/…` (Let's Encrypt messages). Port 80 and 443 must reach the tasks (security group of the tasks). |
+| Deploy says "bad signature" | `DEPLOY_SECRET` in GitHub differs from SSM `/essential-butterfly/deploy_secret` |
+| Deploy says "ROLLED_BACK" | The new version failed its health checks; ECS kept the old one. Read the backend logs. |
+| Deploy cannot pull the image | The Docker Hub repository is private or the image of that commit was not published |

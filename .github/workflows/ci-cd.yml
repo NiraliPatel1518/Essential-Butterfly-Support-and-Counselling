@@ -98,6 +98,16 @@ jobs:
       - name: Build Docker images
         run: docker compose -f docker-compose.yml build
 
+      # The production (Amazon ECS) images: nginx "web" and Caddy "edge".
+      # Built on every PR so a broken nginx.conf / Caddyfile fails here,
+      # before anything is merged or deployed (the edge build validates the
+      # Caddyfile; the web build runs "nginx -t").
+      - name: Build ECS images (web + edge)
+        run: |
+          docker build -q -t eb-ecs-web:ci -f deploy/ecs/web.Dockerfile .
+          docker build -q -t eb-ecs-edge:ci -f deploy/ecs/edge.Dockerfile deploy/ecs
+          docker run --rm eb-ecs-web:ci nginx -t
+
       - name: Start containers
         run: docker compose -f docker-compose.yml up -d
 
@@ -247,3 +257,26 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-frontend:latest
             ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-frontend:${{ github.sha }}
+
+      # The two production images that run on Amazon ECS next to the backend
+      # image above. The ECS deployer (deploy/ecs/deployer/lambda_function.py)
+      # starts these exact commit tags; nothing is built on a server any more.
+      - name: Publish ECS web image (nginx + React build)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./deploy/ecs/web.Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-web:latest
+            ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-web:${{ github.sha }}
+
+      - name: Publish ECS edge image (Caddy, HTTPS)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./deploy/ecs
+          file: ./deploy/ecs/edge.Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-edge:latest
+            ${{ secrets.DOCKER_USERNAME }}/essential-butterfly-edge:${{ github.sha }}

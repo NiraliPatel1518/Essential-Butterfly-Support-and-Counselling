@@ -1,5 +1,4 @@
 package ca.sheridancollege.shtirthb.integration;
-import org.junit.jupiter.api.Disabled;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -519,7 +518,6 @@ class CustomerAccountAndCancelFlowIntegrationTest {
      *   from the list, the booking record is kept as CANCELLED and the slot is open again.
      */
     @Test
-    @Disabled("Known bug: deleting a customer with upcoming bookings returns 500. Reported to the backend developer.")
     @DisplayName("UC-18: deleting removes the account, cancels the agreed bookings and frees the slots")
     void delete_removesTheAccount() throws Exception {
         long id = bookFor(ava(), "10:00");

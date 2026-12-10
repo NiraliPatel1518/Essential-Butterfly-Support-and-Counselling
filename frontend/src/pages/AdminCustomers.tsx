@@ -140,12 +140,17 @@ function AdminCustomers() {
 
   // ---------------------------------------------------------------- popup
 
-  const open = (customer: CustomerAccount, button: HTMLElement) => {
-    openerRef.current = button;
-    setNotice("");
-    setWarning("");
-    setAction({ customer, step: { name: "choose" }, busy: false, problem: "" });
-  };
+const open = (customer: CustomerAccount, button: HTMLElement, kind: Kind) => {
+  openerRef.current = button;
+  setNotice("");
+  setWarning("");
+  setAction({
+    customer,
+    step: { name: "confirm", kind },
+    busy: false,
+    problem: "",
+  });
+};
 
   // Cancel / Close / Escape: nothing is changed.
   const close = () => {
@@ -428,8 +433,7 @@ function AdminCustomers() {
             <p className="dashboard-eyebrow">ESSENTIAL BUTTERFLY</p>
             <h1>Manage Customers</h1>
             <p className="dashboard-description">
-              Every customer account. Use “Take Action →” to disable, enable or
-              delete an account.
+              To manage a customer’s account, choose an action from the dropdown in their row, then select Review. No changes are made until you confirm
             </p>
           </div>
 
@@ -506,14 +510,64 @@ function AdminCustomers() {
                       )}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="ac-link"
-                        aria-label={`Take action for ${customer.fullName}`}
-                        onClick={(event) => open(customer, event.currentTarget)}
-                      >
-                        Take Action →
-                      </button>
+                     <form
+  className="ac-account-action-form"
+  onSubmit={(event) => {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const kind = new FormData(form).get("accountAction");
+    const reviewButton = form.querySelector<HTMLButtonElement>(
+      'button[type="submit"]'
+    );
+
+    if (!reviewButton) return;
+
+    if (
+      kind === "delete" ||
+      (kind === "disable" && customer.status === "ACTIVE") ||
+      (kind === "enable" && customer.status === "DISABLED") ||
+      (kind === "notify" &&
+        customer.status === "ACTIVE" &&
+        customer.notifyPending)
+    ) {
+      open(customer, reviewButton, kind);
+    }
+  }}
+>
+  <label htmlFor={`account-action-${customer.id}`}>
+    Manage account
+    <span className="sr-only"> for {customer.fullName}</span>
+  </label>
+
+  <select
+    key={`${customer.id}-${customer.status}-${customer.notifyPending}`}
+    id={`account-action-${customer.id}`}
+    name="accountAction"
+    defaultValue=""
+    required
+  >
+    <option value="" disabled>Choose an action</option>
+
+    {customer.status === "ACTIVE" && (
+      <option value="disable">Disable account</option>
+    )}
+
+    {customer.status === "DISABLED" && (
+      <option value="enable">Enable account</option>
+    )}
+
+    {customer.status === "ACTIVE" && customer.notifyPending && (
+      <option value="notify">Notify customer</option>
+    )}
+
+    <option value="delete">Delete account</option>
+  </select>
+
+  <button type="submit" className="ac-review-action">
+    Review<span className="sr-only"> action for {customer.fullName}</span>
+  </button>
+</form>
                     </td>
                   </tr>
                 ))}

@@ -182,3 +182,48 @@
 .ac-appointments {
   margin: 0.5rem 0 0.75rem 1.25rem;
 }
+.ac-admin .ac-account-action-form {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.ac-admin .ac-account-action-form label {
+  grid-column: 1 / -1;
+  color: #41255d;
+  font-weight: 700;
+}
+
+.ac-admin .ac-account-action-form select,
+.ac-admin .ac-review-action {
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #776486;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.ac-admin .ac-account-action-form select {
+  min-width: 0;
+  color: #30213c;
+  background: #fff;
+}
+
+.ac-admin .ac-review-action {
+  color: #fff;
+  background: #4b2868;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ac-admin .ac-account-action-form :is(select, button):focus-visible {
+  outline: 3px solid #245da1;
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .ac-admin .ac-account-action-form {
+    grid-template-columns: minmax(9rem, 1fr);
+  }
+}

@@ -9,7 +9,7 @@ import { renderApp, jsonResponse } from "../test/render";
  *
  * The administrator sees every customer account and can disable, enable, delete or notify. It checks that:
  *   - The list shows name, email, status and the small notes, and handles loading, empty, error and expired sign-in.
- *   - "Take Action" offers the right choices for an active and a disabled account.
+ *   - The dropdown offers the right choices for an active and a disabled account.
  *   - Every change is confirmed first, and Cancel changes nothing.
  *   - When the customer has upcoming appointments, a second alert lists them and nothing changes until it is confirmed.
  *   - The success messages, the warning about a failed e-mail or calendar step, and a changed appointment list (409).
@@ -83,9 +83,17 @@ function backend(options: {
 
 const actions = (calls: Call[]) => calls.filter((call) => call.method !== "GET" && !call.url.includes("upcoming"));
 
-async function openPopup(name = "Ava Client") {
+type ActionKind = "disable" | "enable" | "notify" | "delete";
+
+// The button reads "Review" followed by a screen-reader-only "action for <name>".
+const reviewName = (name: string) => new RegExp(`^Review\\s*action for ${name}$`);
+
+// Picks the action in the customer's dropdown and presses "Review".
+async function openAction(kind: ActionKind, name = "Ava Client") {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: `Take action for ${name}` }));
+  const select = await screen.findByLabelText(`Manage account for ${name}`);
+  await user.selectOptions(select, kind);
+  await user.click(screen.getByRole("button", { name: reviewName(name) }));
   return user;
 }
 
@@ -201,58 +209,71 @@ describe("AdminCustomers: the list", () => {
   });
 });
 
-describe("AdminCustomers: Take Action", () => {
+describe("AdminCustomers: choosing an action", () => {
   /*
-   * Checks: An active account offers Disable and Delete, not Enable.
-   * How:    Open the popup for an active customer.
+   * Checks: An active account offers Disable and Delete in its dropdown, not Enable.
+   * How:    Open the dropdown of an active customer and look at the options.
    */
   it("offers Disable and Delete for an active account", async () => {
     backend();
     renderApp("/admin-customers", <AdminCustomers />);
-    await openPopup();
 
-    const dialog = screen.getByRole("dialog", { name: "Take action: Ava Client" });
-    expect(within(dialog).getByRole("button", { name: "Disable Account" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Delete Account" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Enable Account" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Notify customer" })).not.toBeInTheDocument();
+    const select = await screen.findByLabelText("Manage account for Ava Client");
+    expect(within(select).getByRole("option", { name: "Disable account" })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Delete account" })).toBeInTheDocument();
+    expect(within(select).queryByRole("option", { name: "Enable account" })).not.toBeInTheDocument();
+    expect(within(select).queryByRole("option", { name: "Notify customer" })).not.toBeInTheDocument();
   });
 
   /*
    * Checks: A disabled account offers Enable and Delete, not Disable.
-   * How:    Open the popup for a disabled customer.
+   * How:    Open the dropdown of a disabled customer and look at the options.
    */
   it("offers Enable and Delete for a disabled account", async () => {
     backend({ list: [customer({ status: "DISABLED" })] });
     renderApp("/admin-customers", <AdminCustomers />);
-    await openPopup();
 
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Enable Account" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Delete Account" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Disable Account" })).not.toBeInTheDocument();
+    const select = await screen.findByLabelText("Manage account for Ava Client");
+    expect(within(select).getByRole("option", { name: "Enable account" })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Delete account" })).toBeInTheDocument();
+    expect(within(select).queryByRole("option", { name: "Disable account" })).not.toBeInTheDocument();
   });
 
   /*
    * Checks: "Notify customer" is offered only for an active account that has not been told yet.
-   * How:    Open the popup for an active customer with notifyPending.
+   * How:    Open the dropdown of an active customer with notifyPending.
    */
   it("offers Notify customer after an account was enabled", async () => {
     backend({ list: [customer({ notifyPending: true })] });
     renderApp("/admin-customers", <AdminCustomers />);
-    await openPopup();
 
-    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Notify customer" })).toBeInTheDocument();
+    const select = await screen.findByLabelText("Manage account for Ava Client");
+    expect(within(select).getByRole("option", { name: "Notify customer" })).toBeInTheDocument();
   });
 
   /*
-   * Checks: Cancel closes the popup and changes nothing.
-   * How:    Open the popup, click Cancel, and check no change request was sent.
+   * Checks: Review without choosing an action opens nothing.
+   * How:    Click Review while the dropdown still says "Choose an action".
+   */
+  it("opens nothing until an action is chosen", async () => {
+    const calls = backend();
+    renderApp("/admin-customers", <AdminCustomers />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: reviewName("Ava Client") }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(actions(calls)).toHaveLength(0);
+  });
+
+  /*
+   * Checks: Cancel closes the confirmation and changes nothing.
+   * How:    Choose Disable, press Review, click Cancel, and check no change request was sent.
    */
   it("changes nothing when Cancel is clicked", async () => {
     const calls = backend();
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
+    const user = await openAction("disable");
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
@@ -264,14 +285,12 @@ describe("AdminCustomers: Take Action", () => {
 describe("AdminCustomers: disable", () => {
   /*
    * Checks: Disabling asks for confirmation first, and nothing is sent before it.
-   * How:    Click Disable Account. The confirmation shows and no change request was sent yet.
+   * How:    Choose Disable and press Review. The confirmation shows and no change request was sent yet.
    */
   it("asks to confirm before disabling", async () => {
     const calls = backend();
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    await openAction("disable");
 
     expect(screen.getByRole("dialog", { name: "Disable this account?" })).toBeInTheDocument();
     expect(screen.getByText(/will not be able to sign in or use their portal/)).toBeInTheDocument();
@@ -285,9 +304,7 @@ describe("AdminCustomers: disable", () => {
   it("disables an account that has no upcoming appointments", async () => {
     const calls = backend({ upcoming: [] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(await screen.findByText(/Ava Client's account is disabled\. They can no longer sign in\./)).toBeInTheDocument();
@@ -305,9 +322,7 @@ describe("AdminCustomers: disable", () => {
   it("shows a second alert when an appointment would be cancelled", async () => {
     const calls = backend({ upcoming: [APPOINTMENT] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     const alert = await screen.findByRole("dialog", { name: "Upcoming appointments will be cancelled" });
@@ -324,9 +339,7 @@ describe("AdminCustomers: disable", () => {
   it("sends the agreed appointment ids after the second confirmation", async () => {
     const calls = backend({ upcoming: [APPOINTMENT] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await user.click(await screen.findByRole("button", { name: "Confirm" }));
 
@@ -343,9 +356,7 @@ describe("AdminCustomers: disable", () => {
       upcoming: [APPOINTMENT, { ...APPOINTMENT, id: 12, status: "REQUESTED", startsAt: "2026-11-20T14:00:00" }],
     });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     const alert = await screen.findByRole("dialog", { name: "Upcoming appointments will be cancelled" });
@@ -363,9 +374,7 @@ describe("AdminCustomers: disable", () => {
   it("changes nothing when the second alert is cancelled", async () => {
     const calls = backend({ upcoming: [APPOINTMENT] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
@@ -382,9 +391,7 @@ describe("AdminCustomers: disable", () => {
       action: () => jsonResponse({ customer: customer(), warning: "The email could not be sent." }),
     });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(await screen.findByText("The email could not be sent.")).toBeInTheDocument();
@@ -403,9 +410,7 @@ describe("AdminCustomers: disable", () => {
       action: () => jsonResponse({ message: "This customer's upcoming appointments have changed." }, false, 409),
     });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     const alert = await screen.findByRole("dialog", { name: "Upcoming appointments will be cancelled" });
@@ -419,9 +424,7 @@ describe("AdminCustomers: disable", () => {
   it("keeps the popup open and shows an error when the change fails", async () => {
     backend({ action: () => jsonResponse("boom", false, 500) });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Disable Account" }));
+    const user = await openAction("disable");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Disable this account?" });
@@ -437,9 +440,7 @@ describe("AdminCustomers: enable, notify and delete", () => {
   it("enables a disabled account", async () => {
     const calls = backend({ list: [customer({ status: "DISABLED" })] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Enable Account" }));
+    const user = await openAction("enable");
     expect(screen.getByRole("dialog", { name: "Enable this account?" })).toHaveTextContent(
       "Appointments cancelled while the account was disabled are not restored."
     );
@@ -457,15 +458,12 @@ describe("AdminCustomers: enable, notify and delete", () => {
   it("notifies the customer after confirmation", async () => {
     const calls = backend({ list: [customer({ notifyPending: true })] });
     renderApp("/admin-customers", <AdminCustomers />);
-    let user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Notify customer" }));
+    let user = await openAction("notify");
     expect(screen.getByRole("dialog", { name: "Notify the customer?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "No" }));
     expect(actions(calls)).toHaveLength(0);
 
-    user = await openPopup();
-    await user.click(screen.getByRole("button", { name: "Notify customer" }));
+    user = await openAction("notify");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Notify customer" }));
 
     expect(await screen.findByText("Ava Client was emailed that their account is enabled.")).toBeInTheDocument();
@@ -479,9 +477,7 @@ describe("AdminCustomers: enable, notify and delete", () => {
   it("deletes an account and cancels its upcoming appointments", async () => {
     const calls = backend({ upcoming: [APPOINTMENT] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Delete Account" }));
+    const user = await openAction("delete");
     expect(screen.getByRole("dialog", { name: "Delete this account?" })).toHaveTextContent("This cannot be undone.");
     await user.click(screen.getByRole("button", { name: "Confirm delete" }));
 
@@ -502,9 +498,7 @@ describe("AdminCustomers: enable, notify and delete", () => {
   it("deletes an account with no appointments after one confirmation", async () => {
     const calls = backend({ upcoming: [] });
     renderApp("/admin-customers", <AdminCustomers />);
-    const user = await openPopup();
-
-    await user.click(screen.getByRole("button", { name: "Delete Account" }));
+    const user = await openAction("delete");
     await user.click(screen.getByRole("button", { name: "Confirm delete" }));
 
     expect(await screen.findByText(/account was permanently deleted\./)).toBeInTheDocument();
